@@ -6,7 +6,7 @@
   <title>Back Office | MASK Capital Management</title>
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#091725">
-  <meta name="bo-version" content="e3a3480a2719">
+  <meta name="bo-version" content="64244070fd92">
   <script>
     /* If this page came from the phone's cache and a newer back office is live, reload the new one. */
     (function () {
@@ -22,7 +22,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../styles.css?v=634d6102e2">
-  <link rel="stylesheet" href="backoffice.css?v=d1737d0b52">
+  <link rel="stylesheet" href="backoffice.css?v=e8500a013f">
 </head>
 <body class="bo-app" hidden>
   <header class="bo-top">
@@ -61,7 +61,8 @@
         <div id="homeTally" class="hm"></div>
         <h2 class="bo-h2 hm-h2">Go to</h2>
         <div class="bo-tiles">
-          <button type="button" class="bo-tile" data-go="months"><span class="bo-tile__k">Months</span><span class="bo-tile__v">Enter the GRD statement, check payouts, finalise and download the monthly package</span></button>
+          <button type="button" class="bo-tile" data-go="brokers"><span class="bo-tile__k">Brokers</span><span class="bo-tile__v">Choose a broker to run its monthly tally, step by step, or add a new broker</span></button>
+          <button type="button" class="bo-tile" data-go="months"><span class="bo-tile__k">Months</span><span class="bo-tile__v">GRD months: start the next tally, finalise, archive and download the monthly package</span></button>
           <button type="button" class="bo-tile" data-go="traders"><span class="bo-tile__k">Traders</span><span class="bo-tile__v">Every trader at a glance, and each one&rsquo;s complete ledger</span></button>
           <button type="button" class="bo-tile" data-go="ledger"><span class="bo-tile__k">Ledger</span><span class="bo-tile__v">All traders, all months in one table. Filter, total, tick cash and download</span></button>
           <button type="button" class="bo-tile" data-go="setup"><span class="bo-tile__k">Setup</span><span class="bo-tile__v">Interest days, trader data, funds and deposits, greek costs, licences, accounts, shares</span></button>
@@ -72,8 +73,8 @@
 
       <section class="bo-view" data-view="tally" hidden>
         <div class="bo-head tt-noprint">
-          <h1 class="bo-h1">Trade Tally <span class="tt-h1sub">GRD hisaab</span></h1>
-          <div class="tt-tabs" role="tablist">
+          <h1 class="bo-h1">Trade Tally <span class="tt-h1sub" id="ttBrokerBar" hidden><button type="button" class="bk-switch" id="ttAllBrokers" title="All brokers">Brokers</button> / <span id="ttBrokerName"></span> <span class="bk-chip" id="ttBrokerCode"></span></span></h1>
+          <div class="tt-tabs" role="tablist" id="ttTabs" hidden>
             <button type="button" data-tt="months" class="is-active">Months</button>
             <button type="button" data-tt="traders">Traders</button>
             <button type="button" data-tt="ledger">Ledger</button>
@@ -81,17 +82,43 @@
           </div>
         </div>
 
+        <!-- ===== Brokers ===== -->
+        <div class="tt-pane" data-pane="brokers">
+          <p class="bo-sub">Choose a broker. Each has its own traders, months, reports and archive.</p>
+          <div class="bk-cards" id="bkCards"></div>
+          <form class="bo-panel bk-new" id="bkForm" novalidate hidden>
+            <div id="bkNew">
+              <h2 class="bo-h2">New broker</h2>
+              <p class="bo-hint">The short name is used in file names, e.g. &ldquo;2026-1100 - XYZ Tally - JM.pdf&rdquo;. Partners are the two parties who share the broker&rsquo;s NET (on GRD: Jayesh Mehta and MG).</p>
+              <div class="bo-grid">
+                <div class="field"><label for="bkCode">Short name</label><input id="bkCode" maxlength="12" placeholder="e.g. XYZ" autocapitalize="characters" required></div>
+                <div class="field"><label for="bkName">Full name</label><input id="bkName" maxlength="80" placeholder="e.g. XYZ Securities"></div>
+                <div class="field"><label for="bkP1">Partner 1</label><input id="bkP1" maxlength="60" value="Jayesh Mehta"></div>
+                <div class="field"><label for="bkP1c">Partner 1 short</label><input id="bkP1c" maxlength="8" value="JM"></div>
+                <div class="field"><label for="bkP2">Partner 2</label><input id="bkP2" maxlength="60" value="MG"></div>
+                <div class="field"><label for="bkP2c">Partner 2 short</label><input id="bkP2c" maxlength="8" value="MG"></div>
+                <div class="field bk-wide"><label for="bkNote">Note</label><input id="bkNote" maxlength="300" placeholder="Optional"></div>
+                <div class="field bk-wide"><label for="bkComment">Comment for the change log</label><input id="bkComment" maxlength="500" placeholder="e.g. Started trading with XYZ from December"></div>
+              </div>
+              <div class="bo-actions">
+                <button type="submit" class="btn btn--gold btn--sm">Create broker</button>
+                <button type="button" class="btn btn--line btn--sm" id="bkCancel">Cancel</button>
+                <span class="form__status" id="bkStatus" role="status" aria-live="polite"></span>
+              </div>
+            </div>
+          </form>
+        </div>
+
         <!-- ===== Months list ===== -->
-        <div class="tt-pane" data-pane="months">
+        <div class="tt-pane" data-pane="months" hidden>
           <div class="hm-next" id="ttNext"></div>
           <div class="tt-stats" id="ttStats"></div>
 
           <div class="bo-panel tt-new">
             <h2 class="bo-h2">Start a new month</h2>
-            <p class="bo-hint">Adds every active trader with their current settings. Losses and unpaid salaries from the previous month carry forward automatically.</p>
+            <p class="bo-hint">Adds every active trader with their current terms. Losses and salary carry-forwards come in automatically, and trading days come from the calendar. The steps then guide you through the month.</p>
             <form class="tt-inline" id="ttNewForm" novalidate>
               <div class="field"><label for="ttNewMonth">Month</label><input id="ttNewMonth" type="month" required></div>
-              <div class="field"><label for="ttNewDays">Interest days</label><input id="ttNewDays" type="number" min="0" max="62" placeholder="e.g. 28"></div>
               <button type="submit" class="btn btn--gold btn--sm">Start month</button>
               <span class="form__status" id="ttNewStatus" role="status" aria-live="polite"></span>
             </form>
@@ -105,61 +132,13 @@
           </div>
         </div>
 
-        <!-- ===== One month ===== -->
-        <div class="tt-pane" data-pane="month" hidden>
-          <button type="button" class="bo-link tt-back tt-noprint" data-back="months">← All months</button>
-          <div class="bo-head">
-            <div>
-              <h2 class="bo-h1" id="ttMonthTitle"></h2>
-              <p class="tt-meta" id="ttMonthMeta"></p>
-            </div>
-            <div class="bo-actions tt-noprint" id="ttMonthActions"></div>
-          </div>
-          <p class="form__status tt-noprint" id="ttMonthStatus" role="status" aria-live="polite"></p>
-
-          <div class="tt-steps tt-noprint" id="ttSteps">
-            <div class="tt-step">
-              <span class="tt-step__n">1</span>
-              <div>
-                <strong>Enter the GRD statement.</strong> Type <em>Before interest</em> and the <em>6.5% interest</em> for each trader in the table (BSE NET, if any, is in the trader's details), or paste the rows copied from the GRD sheet.
-                <details class="tt-paste">
-                  <summary>Paste from GRD statement</summary>
-                  <textarea id="ttPaste" rows="5" placeholder="JS-MANTHAN RATHOD GCOM41	857689	-336575	-18916	502198&#10;JS-JYOTI SADARANGANI	814485	-381452	-18916	414117"></textarea>
-                  <div class="bo-actions"><button type="button" class="btn btn--line btn--sm" id="ttPasteBtn">Fill the table</button><span class="form__status" id="ttPasteStatus"></span></div>
-                </details>
-              </div>
-            </div>
-            <div class="tt-step"><span class="tt-step__n">2</span><div><strong>Check the results.</strong> Click a trader's name to see exactly how their payout is worked out, and to change costs, carry-forwards or add an adjustment.</div></div>
-            <div class="tt-step"><span class="tt-step__n">3</span><div><strong>Save, then finalise.</strong> Finalising locks the month. Tick <em>Cash</em> as payments are settled.</div></div>
-          </div>
-
-          <div class="tt-days tt-noprint" id="ttDaysWrap">
-            <label for="ttDays">Interest days this month</label>
-            <input id="ttDays" type="number" min="0" max="62">
-            <span class="bo-hint">Used only to estimate interest when the GRD figure is missing.</span>
-          </div>
-
-          <div class="bo-table-wrap">
-            <table class="bo-table tt-table tt-grid">
-              <thead>
-                <tr>
-                  <th>Trader</th>
-                  <th class="num tt-in">Gross<br><small>before interest</small></th>
-                  <th class="num tt-in">Interest<br><small>GRD 6.5%</small></th>
-                  <th class="num">NET</th>
-                  <th class="num">Payable</th>
-                  <th class="num">Salary</th>
-                  <th class="num">Incentive<br><small>/ prof. fees</small></th>
-                  <th class="num">Jayesh Mehta</th>
-                  <th class="num">MG</th>
-                  <th>Cash</th>
-                </tr>
-              </thead>
-              <tbody id="ttGridBody"></tbody>
-              <tfoot id="ttGridFoot"></tfoot>
-            </table>
-          </div>
-          <p class="bo-hint tt-legend">Jayesh Mehta = NET × (80% − trader %). MG = NET × 2%, paid out of the Jayesh Mehta share. Both apply only when NET is positive.</p>
+        <!-- ===== One month: the guided flow (month.js) ===== -->
+        <div class="tt-pane" data-pane="month" id="mwRoot" hidden>
+          <button type="button" class="bo-link tt-back tt-noprint" data-back="months">&larr; All months</button>
+          <div id="mwHead"></div>
+          <ol class="mw-steps tt-noprint" id="mwSteps" aria-label="Steps"></ol>
+          <section class="mw-panel bo-panel" id="mwPanel" aria-live="polite"></section>
+          <div class="mw-bar tt-noprint" id="mwBar"></div>
         </div>
 
         <!-- ===== Setup tools ===== -->
@@ -259,7 +238,7 @@
           </div>
           <div class="bo-table-wrap ld-scroll">
             <table class="bo-table tt-table ld-table">
-              <thead><tr><th>Month</th><th>Trader</th><th class="num">Gross</th><th class="num">Interest</th><th class="num">Costs</th><th class="num">NET</th><th class="num">Payable</th><th class="num">Salary</th><th class="num">Incentive<br><small>/ fees</small></th><th class="num">Jayesh Mehta</th><th class="num">MG</th><th>Cash</th></tr></thead>
+              <thead><tr><th>Month</th><th>Trader</th><th class="num">Gross</th><th class="num">Interest</th><th class="num">Costs</th><th class="num">NET</th><th class="num">Payable</th><th class="num">Salary</th><th class="num">Incentive<br><small>/ fees</small></th><th class="num">Jayesh Mehta</th><th class="num">MG</th><th>Cash</th><th>Note</th></tr></thead>
               <tbody id="ldBody"></tbody>
               <tfoot id="ldFoot"></tfoot>
             </table>
@@ -327,12 +306,13 @@
   </div>
 
   <script src="config.js?v=e34fa3907b"></script>
-  <script src="tally-calc.js?v=38715c85da"></script>
-  <script src="bo.js?v=ba845c03d3"></script>
-  <script src="tally.js?v=4250d693fa"></script>
-  <script src="setup.js?v=8cd6bff7d8"></script>
-  <script src="pdf.js?v=80ab350d11"></script>
-  <script src="ledger.js?v=369affed42"></script>
-  <script src="people.js?v=ccef5e6a5a"></script>
+  <script src="tally-calc.js?v=b7c3c361da"></script>
+  <script src="bo.js?v=d112fb8e0c"></script>
+  <script src="tally.js?v=a79bcd2f0e"></script>
+  <script src="month.js?v=32bfd183bf"></script>
+  <script src="setup.js?v=46b22cc129"></script>
+  <script src="pdf.js?v=67c63d1c06"></script>
+  <script src="ledger.js?v=0b2dfb50d2"></script>
+  <script src="people.js?v=ec60e1f47e"></script>
 </body>
 </html>

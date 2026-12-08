@@ -131,7 +131,7 @@
   $("pfNew").addEventListener("click", function (e) {
     if (e.target.id === "nAddAcct") addAcct();
     var rm = e.target.closest("[data-rm-acct]"); if (rm) rm.closest(".pf-acct").remove();
-    var back = e.target.closest("[data-back]"); if (back) go(back.getAttribute("data-back"));
+    var back = e.target.closest("[data-back]"); if (back) { var to = window.BOTally.returnTo; window.BOTally.returnTo = null; go(to || back.getAttribute("data-back")); }
   });
   $("pfNew").addEventListener("submit", function (e) {
     e.preventDefault();
@@ -156,7 +156,7 @@
     var licIds = []; document.querySelectorAll("#pfNew [data-lic]:checked").forEach(function (c) { licIds.push(+c.getAttribute("data-lic")); });
     BO().status(st, "Adding…");
     BO().api("POST", "/api/tally/traders/new", { trader: t, licence_ids: licIds, accounts: accounts, add_to_draft: $("nDraft") && $("nDraft").checked ? $("nDraft").value : null, comment: comment })
-      .then(function (j) { L().invalidate(); go("trader:" + j.id); })
+      .then(function (j) { L().invalidate(); var to = window.BOTally.returnTo; window.BOTally.returnTo = null; go(to || "trader:" + j.id); })
       .catch(function (err) { BO().status(st, err.message, "err"); });
   });
 
@@ -225,7 +225,7 @@
   }
   function item(ok, title, text) { return '<li class="' + (ok ? "is-ok" : "is-warn") + '"><strong>' + title + "</strong><span>" + text + "</span></li>"; }
 
-  $("pfClose").addEventListener("click", function (e) { var back = e.target.closest("[data-back]"); if (back) go(back.getAttribute("data-back")); });
+  $("pfClose").addEventListener("click", function (e) { var back = e.target.closest("[data-back]"); if (back) { var to = window.BOTally.returnTo; window.BOTally.returnTo = null; go(to || back.getAttribute("data-back")); } });
   $("pfClose").addEventListener("submit", function (e) {
     e.preventDefault();
     var t = closing, edit = !t.active, st = $("cStatus");
@@ -245,7 +245,7 @@
     var req = edit
       ? BO().api("PATCH", "/api/tally/traders/" + t.id + "/exit", { exit: x, comment: comment })
       : BO().api("POST", "/api/tally/traders/" + t.id + "/close", { exit: x, comment: comment, close_accounts: $("cAccts").checked, clear_licences: $("cLic").checked, remove_from_draft: $("cDraft") && $("cDraft").checked ? $("cDraft").value : null });
-    req.then(function () { L().invalidate(); go("trader:" + t.id); }).catch(function (err) { BO().status(st, err.message, "err"); });
+    req.then(function () { L().invalidate(); var to = window.BOTally.returnTo; window.BOTally.returnTo = null; go(to || "trader:" + t.id); }).catch(function (err) { BO().status(st, err.message, "err"); });
   });
 
   /* ================================================================ panel on a former trader's page */

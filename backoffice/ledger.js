@@ -5,6 +5,7 @@
   function $(id) { return document.getElementById(id); }
   function BO() { return window.BO; }
   function esc(s) { return BO().esc(s); }
+  function lbl(s) { return BO().lbl(s); }
   function isAdmin() { var m = BO().me(); return m && m.role === "admin"; }
   function N(v) { return v === null || v === undefined || v === "" || isNaN(+v) ? 0 : +v; }
   function has(v) { return v !== null && v !== undefined && v !== "" && !isNaN(+v); }
@@ -57,9 +58,10 @@
   function carry(t) {
     var e = latestOf(t);
     if (!e) return null;
-    var net = N(e.net_total);
-    if (net > 0) return { month: e.month, loss: 0, salary: 0 };
-    return { month: e.month, loss: net < 0 ? net : 0, salary: r2(N(e.salary_cf) - (t.linked_to ? 0 : N(e.salary))) };
+    var linked = 0;
+    D.entries.forEach(function (x) { var lt = D.byTrader[x.trader_id]; if (x.month === e.month && lt && lt.linked_to === t.id) linked += N(x.salary); });
+    var c = window.TallyCalc.carryForward(e, { linked_to: t.linked_to }, linked);
+    return { month: e.month, loss: c.loss_cf, salary: c.salary_cf };
   }
 
   /** inline bar chart of monthly NET (oldest → newest) */
@@ -181,7 +183,7 @@
       stat("NET", short(s.net), "after interest and costs", s.net < 0) +
       stat("Paid to trader", short(s.payable), "total payable") +
       stat(N(t.salary) || s.salary ? "Salary · incentive" : "Professional fees", N(t.salary) || s.salary ? short(s.salary) + " · " + short(s.inc) : short(s.inc), "") +
-      stat("Jayesh Mehta", short(s.jm), "MG " + short(s.mg)) +
+      stat(lbl("Jayesh Mehta"), short(s.jm), lbl("MG") + " " + short(s.mg)) +
       (latest ? stat(t.active ? "Carries forward" : "Left with", (function () { var c = carry(t); return c && (c.loss || c.salary) ? short(c.loss + c.salary) : "Nothing"; })(), t.active ? "into the next month" : "loss + unrecovered salary") : "");
     $("ldtChart").innerHTML = rows.length > 1 ? '<div class="ld-chart__h"><span>Monthly NET</span><span class="tt-dim">' + (rows.length > 36 ? "last 36 months · " : "") + "hover a bar for the figure, click to open the month</span></div>" + bars(rows, 900, 120, { max: 36, click: true }) : "";
     $("ldtBody").innerHTML = rows.map(function (e) {
@@ -192,7 +194,7 @@
         '<td class="num">' + (has(e.trader_pct) ? fmt(e.trader_pct) + "%" : "–") + "</td>" +
         num(e.salary_cf) + '<td class="num"><strong>' + money(e.payable) + "</strong></td>" + num(e.salary) + num(incentive(e)) + num(e.jm_share) +
         '<td class="ld-c">' + cashBox(e) + "</td>" +
-        '<td class="tt-noprint"><button type="button" class="ld-ic" data-pdf="' + e.month + '" title="Download ' + esc(mLabel(e.month)) + ' trader sheet (PDF)" aria-label="Download trader sheet">PDF</button></td></tr>';
+        '<td class="tt-noprint"><button type="button" class="ld-ic" data-pdf="' + e.month + '" title="' + (receiptOf(e.trader_id, e.month) ? "Download the archived " + esc(mLabel(e.month)) + " trader sheet, exactly as issued" : "Download " + esc(mLabel(e.month)) + " trader sheet (PDF)") + '" aria-label="Download trader sheet">' + (receiptOf(e.trader_id, e.month) ? "🔒 PDF" : "PDF") + "</button></td></tr>";
     }).join("") || '<tr><td colspan="15">No months yet.</td></tr>';
     $("ldtFoot").innerHTML = rows.length ? "<tr><td>Total</td>" + num(s.gross) + num(s.loss) + num(s.interest) + num(s.costs) + num(s.bse) + num(s.net) + "<td></td>" + "<td></td>" + num(s.payable) + num(s.salary) + num(s.inc) + num(s.jm) + "<td></td><td></td></tr>" : "";
   }
@@ -215,6 +217,7 @@
       return a;
     }, { gross: 0, loss: 0, interest: 0, costs: 0, bse: 0, net: 0, payable: 0, salary: 0, inc: 0, jm: 0, mg: 0, pending: 0 });
   }
+  function receiptOf(id, month) { var r = null; (D.receipts || []).forEach(function (x) { if (x.trader_id === id && x.month === month && (!r || x.version > r.version)) r = x; }); return r; }
   function cashBox(e) {
     var dis = e.status !== "final";
     return '<label class="tt-cash"><input type="checkbox" data-cash="' + e.month + ":" + e.trader_id + '"' + (e.cash_received ? " checked" : "") + (dis ? ' disabled title="Finalise the month first"' : "") +
@@ -239,6 +242,12 @@
 
   function traderPdf(id, month) {
     var e = D.byTrader[id].entries.filter(function (x) { return x.month === month; })[0];
+    var rec = receiptOf(id, month);
+    if (rec) {
+      BO().status($("ldtStatus"), "Downloading the archived sheet…");
+      return BO().download("/api/tally/receipts/" + rec.id + "/pdf").then(function (r) { BO().status($("ldtStatus"), "Downloaded the archived " + r.name + " (exactly as issued).", "ok"); })
+        .catch(function (err) { BO().status($("ldtStatus"), err.message, "err"); });
+    }
     BO().status($("ldtStatus"), "Preparing PDF…");
     window.BOPdf.trader(e, { month: month, status: e.status })
       .then(function (n) { BO().status($("ldtStatus"), "Downloaded " + n + ".", "ok"); })
@@ -287,7 +296,7 @@
     parts.push(rows.length + " row" + (rows.length === 1 ? "" : "s"));
     $("ldSummary").innerHTML =
       chip("Rows", String(rows.length)) + chip("NET", money(r2(s.net))) + chip("Payable to traders", money(r2(s.payable))) +
-      chip("Jayesh Mehta", money(r2(s.jm))) + chip("MG", money(r2(s.mg))) + chip("Cash still to tick", String(s.pending));
+      chip(lbl("Jayesh Mehta"), money(r2(s.jm))) + chip(lbl("MG"), money(r2(s.mg))) + chip("Cash still to tick", String(s.pending));
     var sorted = rows.slice();
     if (group === "trader") sorted.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : a.month < b.month ? 1 : -1; });
     var html = "", key = null, bucket = [];
@@ -295,11 +304,11 @@
       if (!bucket.length || group === "none") return;
       var t = sum(bucket);
       html += '<tr class="ld-sub"><td colspan="2">' + esc(group === "month" ? mLabel(key, true) + " total" : D.byTrader[bucket[0].trader_id].name + " total") + "</td>" +
-        num(r2(t.gross)) + num(r2(t.interest)) + num(r2(t.costs)) + num(r2(t.net)) + num(r2(t.payable)) + num(r2(t.salary)) + num(r2(t.inc)) + num(r2(t.jm)) + num(r2(t.mg)) + "<td></td></tr>";
+        num(r2(t.gross)) + num(r2(t.interest)) + num(r2(t.costs)) + num(r2(t.net)) + num(r2(t.payable)) + num(r2(t.salary)) + num(r2(t.inc)) + num(r2(t.jm)) + num(r2(t.mg)) + "<td></td><td></td></tr>";
     }
     sorted.forEach(function (e) {
       var k = group === "month" ? e.month : group === "trader" ? e.trader_id : null;
-      if (group !== "none" && k !== key) { flush(); key = k; bucket = []; html += '<tr class="ld-group"><td colspan="13">' + (group === "month" ? '<button type="button" class="bo-link" data-open="' + e.month + '">' + mLabel(e.month, true) + "</button>" + (e.status === "draft" ? ' <span class="bo-pill bo-pill--warn">Draft</span>' : "") : '<button type="button" class="bo-link" data-open="trader:' + e.trader_id + '">' + esc(e.name) + "</button>") + "</td></tr>"; }
+      if (group !== "none" && k !== key) { flush(); key = k; bucket = []; html += '<tr class="ld-group"><td colspan="14">' + (group === "month" ? '<button type="button" class="bo-link" data-open="' + e.month + '">' + mLabel(e.month, true) + "</button>" + (e.status === "draft" ? ' <span class="bo-pill bo-pill--warn">Draft</span>' : "") : '<button type="button" class="bo-link" data-open="trader:' + e.trader_id + '">' + esc(e.name) + "</button>") + "</td></tr>"; }
       bucket.push(e);
       html += "<tr>" +
         '<td><button type="button" class="ld-a" data-open="' + e.month + '">' + mLabel(e.month) + "</button></td>" +
@@ -308,11 +317,12 @@
         '<td class="num"><strong>' + money(e.net_total) + "</strong></td>" +
         '<td class="num"><strong>' + money(e.payable) + "</strong></td>" +
         num(e.salary) + num(incentive(e)) + num(e.jm_share) + num(e.mg_share) +
-        '<td class="ld-c">' + cashBox(e) + "</td></tr>";
+        '<td class="ld-c">' + cashBox(e) + "</td>" +
+        '<td class="ld-notec"><button type="button" class="ld-note' + (e.note ? " has-note" : "") + '" data-note="' + e.month + ":" + e.trader_id + '" title="' + esc(e.note || "Add a note") + '">' + (e.note ? esc(e.note.length > 38 ? e.note.slice(0, 36) + "…" : e.note) : "+ note") + "</button></td></tr>";
     });
     flush();
-    $("ldBody").innerHTML = html || '<tr><td colspan="13"><div class="bo-empty">Nothing matches these filters.</div></td></tr>';
-    $("ldFoot").innerHTML = rows.length ? '<tr><td colspan="2">Total</td>' + num(r2(s.gross)) + num(r2(s.interest)) + num(r2(s.costs)) + num(r2(s.net)) + num(r2(s.payable)) + num(r2(s.salary)) + num(r2(s.inc)) + num(r2(s.jm)) + num(r2(s.mg)) + "<td></td></tr>" : "";
+    $("ldBody").innerHTML = html || '<tr><td colspan="14"><div class="bo-empty">Nothing matches these filters.</div></td></tr>';
+    $("ldFoot").innerHTML = rows.length ? '<tr><td colspan="2">Total</td>' + num(r2(s.gross)) + num(r2(s.interest)) + num(r2(s.costs)) + num(r2(s.net)) + num(r2(s.payable)) + num(r2(s.salary)) + num(r2(s.inc)) + num(r2(s.jm)) + num(r2(s.mg)) + "<td></td><td></td></tr>" : "";
   }
   function chip(k, v) { return '<div class="ld-sum"><span>' + esc(k) + "</span><strong>" + v + "</strong></div>"; }
 
@@ -336,7 +346,19 @@
     ["From", "To", "Cash"].forEach(function (k) { $("lf" + k).value = lf[k.toLowerCase()] || ""; });
     renderLedger();
   });
-  $("ldBody").addEventListener("click", function (e) { var b = e.target.closest("[data-open]"); if (b) go(b.getAttribute("data-open")); });
+  $("ldBody").addEventListener("click", function (e) {
+    var n = e.target.closest("[data-note]");
+    if (n) {
+      var k = n.getAttribute("data-note").split(":"), row = D.entries.filter(function (x) { return x.month === k[0] && x.trader_id === +k[1]; })[0];
+      var v = prompt("Note for " + row.name + ", " + mLabel(row.month, true) + " (leave empty to remove):", row.note || "");
+      if (v === null) return;
+      BO().api("POST", "/api/tally/months/" + row.month + "/note", { trader_id: row.trader_id, note: v })
+        .then(function () { row.note = v.trim(); renderLedger(); BO().status($("ldStatus"), "Note saved.", "ok"); })
+        .catch(function (err) { BO().status($("ldStatus"), err.message, "err"); });
+      return;
+    }
+    var b = e.target.closest("[data-open]"); if (b) go(b.getAttribute("data-open"));
+  });
   $("ldBody").addEventListener("change", onCash);
   $("ldCsv").addEventListener("click", function () { csv(ledgerRows(), ledgerTitle(), false); });
   $("ldPdf").addEventListener("click", function () { ledgerPdf(ledgerRows(), "Ledger - " + ledgerTitle(), false, $("ldStatus")); });
@@ -349,7 +371,7 @@
   /* ---------------------------------------------------------------- downloads */
   var CSV_COLS = [
     ["Month", function (e) { return e.month; }], ["Trader", function (e) { return e.name; }], ["Status", function (e) { return e.status; }],
-    ["NSE Gross", "gross"], ["Loss Carry Forward", "loss_cf"], ["Interest", "interest"], ["GRD Interest", "grd_interest"], ["Minimum Interest", "min_interest"],
+    ["Gross", "gross"], ["Loss Carry Forward", "loss_cf"], ["Interest", "interest"], ["Sheet Interest", "grd_interest"], ["Minimum Interest", "min_interest"],
     ["Greek", "greek"], ["Facility", "facility"], ["Technical", "technical"], ["BSE NET", "bse_net"], ["NSE NET", "nse_net"], ["NET", "net_total"],
     ["Trader %", "trader_pct"], ["Salary Carry Forward", "salary_cf"], ["Adjustment", "adjustment"], ["Payable", "payable"], ["Salary", "salary"],
     ["Incentive / Fees", incentive], ["Jayesh Mehta %", "jm_pct"], ["Jayesh Mehta", "jm_share"], ["MG %", "mg_pct"], ["MG", "mg_share"],
@@ -358,7 +380,7 @@
   function csv(rows, title, oneTrader) {
     var cols = oneTrader ? CSV_COLS.filter(function (c) { return c[0] !== "Trader"; }) : CSV_COLS;
     var q = function (v) { v = v === null || v === undefined ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-    var lines = [cols.map(function (c) { return q(c[0]); }).join(",")];
+    var lines = [cols.map(function (c) { return q(lbl(c[0])); }).join(",")];
     rows.forEach(function (e) { lines.push(cols.map(function (c) { return q(typeof c[1] === "function" ? c[1](e) : e[c[1]]); }).join(",")); });
     var blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
     var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "MASK " + safe(title) + ".csv";
@@ -366,7 +388,7 @@
   }
   function safe(s) { return String(s).replace(/[\\/:*?"<>|]+/g, "-"); }
   function ledgerPdf(rows, title, oneTrader, st) {
-    var head = (oneTrader ? ["Month"] : ["Month", "Trader"]).concat(["Gross", "Loss C/F", "Interest", "Costs", "NET", "Trader %", "Salary C/F", "Payable", "Salary", "Incentive / fees", "Jayesh Mehta", "MG", "Cash"]);
+    var head = (oneTrader ? ["Month"] : ["Month", "Trader"]).concat(["Gross", "Loss C/F", "Interest", "Costs", "NET", "Trader %", "Salary C/F", "Payable", "Salary", "Incentive / fees", lbl("Jayesh Mehta"), lbl("MG"), "Cash"]);
     var body = rows.map(function (e) {
       return (oneTrader ? [mLabel(e.month)] : [mLabel(e.month), e.name]).concat([e.gross, e.loss_cf, e.interest, costs(e) || null, e.net_total, has(e.trader_pct) ? fmt(e.trader_pct) + "%" : "", e.salary_cf, e.payable, e.salary, incentive(e), e.jm_share, e.mg_share, e.cash_received ? "Yes" : ""]);
     });
@@ -393,7 +415,7 @@
           stat("Last final month", mLabel(fin.month, true), "cash ticked " + fin.cash_done + " of " + fin.traders) +
           stat("NET", short(fin.net_total), mLabel(fin.month), +fin.net_total < 0) +
           stat("Payable to traders", short(fin.payable), mLabel(fin.month)) +
-          stat("Jayesh Mehta", short(fin.jm_share), "MG " + short(fin.mg_share) + " · " + mLabel(fin.month)) +
+          stat(lbl("Jayesh Mehta"), short(fin.jm_share), lbl("MG") + " " + short(fin.mg_share) + " · " + mLabel(fin.month)) +
           stat("Active traders", String(active.length), D.traders.length - active.length + " former") + "</div>" : "") +
         '<div class="hm-traders">' + active.map(function (t) {
           var e = latestOf(t);

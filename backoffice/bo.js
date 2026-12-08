@@ -9,10 +9,17 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function status(el, msg, kind) { el.className = "form__status" + (kind ? " " + kind : ""); el.textContent = msg || ""; }
 
+  /* tally and setup calls are for the broker that is open (?b=<id>) */
+  var broker = null;
+  function scoped(path) {
+    if (!broker || !/^\/api\/(tally|setup)(\/|$|\?)/.test(path) || /^\/api\/tally\/brokers/.test(path) || /[?&]b=/.test(path)) return path;
+    return path + (path.indexOf("?") >= 0 ? "&" : "?") + "b=" + broker.id;
+  }
   function api(method, path, body) {
     if (!API) return Promise.reject(new Error("The back office is being set up. Please try again later."));
     var headers = { "Content-Type": "application/json" };
     var t = getToken(); if (t) headers.Authorization = "Bearer " + t;
+    path = scoped(path);
     return fetch(API + path, { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined })
       .catch(function () { throw new Error("Could not reach the server. Check your connection."); })
       .then(function (r) {
@@ -55,7 +62,7 @@
   var navBtns = document.querySelectorAll(".bo-nav button");
 
   function show(name) {
-    var sub = String(name || "").split("/"); name = sub[0]; sub = sub[1] || "";
+    var sub = String(name || "").split("/"); name = sub[0]; sub = sub.slice(1).join("/");
     if (!document.querySelector('.bo-view[data-view="' + name + '"]')) name = "overview";
     if (me && me.must_change) name = "account";
     if (me && me.role !== "admin" && (name === "users" || name === "audit")) name = "overview";
@@ -98,7 +105,32 @@
     show((location.hash || "#overview").slice(1));
   }).catch(function () {});
 
-  window.BO = { api: api, esc: esc, status: status, me: function () { return me; }, show: show };
+  /** download a file from the API (e.g. an archived PDF) as the signed-in user */
+  function download(path, fallbackName) {
+    var headers = {}; var t = getToken(); if (t) headers.Authorization = "Bearer " + t;
+    return fetch(API + scoped(path), { headers: headers }).then(function (r) {
+      if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { throw new Error(j.error || "Download failed."); });
+      var cd = r.headers.get("Content-Disposition") || "", m = cd.match(/filename="([^"]+)"/);
+      return r.blob().then(function (b) {
+        var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = m ? m[1] : fallbackName || "download";
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+        return { blob: b, name: a.download };
+      });
+    });
+  }
+  function fetchBlob(path) {
+    var headers = {}; var t = getToken(); if (t) headers.Authorization = "Bearer " + t;
+    return fetch(API + scoped(path), { headers: headers }).then(function (r) { if (!r.ok) throw new Error("Download failed."); return r.blob(); });
+  }
+
+  window.BO = { api: api, esc: esc, status: status, me: function () { return me; }, show: show, download: download, fetchBlob: fetchBlob,
+    broker: function () { return broker; }, setBroker: function (b) { broker = b; }, lbl: lbl };
+
+  /* GRD wording -> the open broker's names (partner 1 / partner 2 / short name) */
+  function lbl(s) {
+    if (!broker || broker.code === "GRD") return s;
+    return String(s).replace(/Jayesh Mehta/g, broker.p1_label).replace(/\bJM\b/g, broker.p1_code).replace(/\bMG\b/g, broker.p2_label).replace(/\bGRD\b/g, broker.code);
+  }
 
   /* ----- phones: label every cell with its column heading so tables can show as cards ----- */
   function labelTables() {

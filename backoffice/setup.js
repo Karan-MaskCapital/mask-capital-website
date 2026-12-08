@@ -9,17 +9,26 @@
   function num(s) { s = String(s == null ? "" : s).replace(/[,₹\s]/g, ""); return s === "" || isNaN(+s) ? null : +s; }
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   function mLabel(m) { var p = String(m).split("-"); return MONTHS[+p[1] - 1] + " " + p[0]; }
+  function dLabel(d) { var x = new Date(d + "T00:00:00"); return x.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" }); }
+  /* GRD wording -> the open broker's names */
+  function lbl(s) {
+    var b = BO().broker && BO().broker();
+    if (!b || b.code === "GRD") return s;
+    return String(s).replace(/Jayesh Mehta/g, b.p1_label).replace(/\bMG\b/g, b.p2_label).replace(/\bGRD\b/g, b.code);
+  }
   function perDay(r) { return Math.round(((+r.fund || 0) - (+r.deposit || 0)) * (+r.interest_rate || 0) / 100 / 365); }
 
   var state = { tool: null, data: null, editing: null, adding: false, onNav: null };
 
   /* ---------------------------------------------------------------- tool definitions */
   var TOOLS = [
-    { id: "days", title: "Interest days", icon: "31", key: "month", create: true, del: true,
-      desc: "Interest days for each month. A new tally month picks its days from here, and the minimum interest is worked out from them.",
+    { id: "days", title: "Trading calendar", icon: "31", key: "month", create: true, del: true,
+      desc: "Trading days for each month (shared by all brokers). A month runs from the Wednesday after the previous month's last Tuesday to its own last Tuesday; this year and next are filled in automatically. Change a row when the broker's month differs. A new tally month takes its days from here, and the minimum interest uses them.",
       cols: [
-        { k: "month", label: "Month", type: "month", createOnly: true, show: function (r) { return "<strong>" + mLabel(r.month) + "</strong>"; } },
-        { k: "days", label: "Interest days", type: "num", num: true },
+        { k: "month", label: "Month", type: "month", createOnly: true, show: function (r) { return "<strong>" + mLabel(r.month) + "</strong>" + (r.auto ? ' <small class="tt-dim">auto</small>' : ""); } },
+        { k: "start_date", label: "Starts (Wed)", type: "date", show: function (r) { return r.start_date ? esc(dLabel(r.start_date)) : '<span class="tt-dim">–</span>'; } },
+        { k: "end_date", label: "Ends (Tue)", type: "date", show: function (r) { return r.end_date ? esc(dLabel(r.end_date)) : '<span class="tt-dim">–</span>'; } },
+        { k: "days", label: "Days", type: "num", num: true },
         { k: "note", label: "Note", type: "text" },
       ] },
     { id: "traders", title: "Trader data", icon: "ID", key: "id",
@@ -96,7 +105,7 @@
         { k: "mg_pct", label: "MG %", type: "num", num: true, suffix: "%" },
         { k: "_keeps", label: "Jayesh Mehta keeps", num: true, calc: function (r) { return fmt((+r.jm_pct || 0) - (+r.payout_pct || 0) - (+r.mg_pct || 0)) + "%"; } },
       ] },
-    { id: "running", title: "Running totals", icon: "Σ", key: "party",
+    { id: "running", title: "Running totals", icon: "Σ", key: "id",
       desc: "Jayesh Mehta and MG running totals on the GRD Tally reports = opening figure + every month's share. Change the opening only to correct or reset a running total.",
       cols: [
         { k: "label", label: "Partner", ro: true, show: function (r) { return "<strong>" + esc(r.label) + "</strong>"; } },
@@ -107,6 +116,7 @@
       ] },
   ];
   function tool(id) { return TOOLS.filter(function (t) { return t.id === id; })[0]; }
+  function title(t) { return lbl(t.title); }
 
   function licCost(traderId) {
     var d = state.data, sum = 0;
@@ -121,7 +131,7 @@
   /* ---------------------------------------------------------------- menu */
   function renderMenu() {
     $("stMenu").innerHTML = TOOLS.map(function (t) {
-      return '<button type="button" data-tool="' + t.id + '" class="' + (state.tool === t.id ? "is-active" : "") + '"><span class="st-ic">' + t.icon + "</span>" + esc(t.title) + "</button>";
+      return '<button type="button" data-tool="' + t.id + '" class="' + (state.tool === t.id ? "is-active" : "") + '"><span class="st-ic">' + t.icon + "</span>" + esc(title(t)) + "</button>";
     }).join("");
   }
   $("stMenu").addEventListener("click", function (e) {
@@ -148,9 +158,9 @@
   /* ---------------------------------------------------------------- render one tool */
   function render(statusMsg, kind) {
     var t = tool(state.tool), d = state.data, admin = isAdmin();
-    var head = '<div class="bo-head st-head"><div><h2 class="bo-h2">' + esc(t.title) + '</h2><p class="bo-hint st-desc">' + esc(t.desc) + "</p></div>" +
+    var head = '<div class="bo-head st-head"><div><h2 class="bo-h2">' + esc(title(t)) + '</h2><p class="bo-hint st-desc">' + esc(lbl(t.desc)) + "</p></div>" +
       (admin && t.create && !state.adding ? '<button type="button" class="btn btn--gold btn--sm" data-st="add">Add</button>' : "") + "</div>";
-    var th = t.cols.map(function (c) { return '<th class="' + (c.num ? "num" : "") + '">' + esc(c.label) + "</th>"; }).join("") + "<th><span class=\"sr-only\">Actions</span></th>";
+    var th = t.cols.map(function (c) { return '<th class="' + (c.num ? "num" : "") + '">' + esc(lbl(c.label)) + "</th>"; }).join("") + "<th><span class=\"sr-only\">Actions</span></th>";
     var rows = "";
     if (state.adding) rows += editRow(t, {}, true);
     d.rows.forEach(function (r) {
@@ -193,6 +203,7 @@
     var v = r[c.k], name = ' data-f="' + c.k + '"';
     if (c.calc || c.ro || (c.createOnly && !isNew)) return view(c, r);
     if (c.type === "month") return '<input type="month"' + name + ' value="' + esc(v || "") + '">';
+    if (c.type === "date") return '<input type="date"' + name + ' value="' + esc(v || "") + '">';
     if (c.type === "num") return '<input class="tt-num" inputmode="decimal"' + name + ' value="' + (isNum(v) ? esc(v) : "") + '">';
     if (c.type === "bool") return '<select' + name + '><option value="1"' + (v !== 0 ? " selected" : "") + ">" + esc(c.yes) + '</option><option value="0"' + (v === 0 ? " selected" : "") + ">" + esc(c.no) + "</option></select>";
     if (c.type === "select") return "<select" + name + ">" + c.options.map(function (o) { return "<option" + (o === (v || "") ? " selected" : "") + ">" + esc(o) + "</option>"; }).join("") + "</select>";
