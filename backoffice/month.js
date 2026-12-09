@@ -1,5 +1,5 @@
 /* One tally month as a guided flow:
- *   1 Secure last month   2 Who traded   3 Trader data   4 Trading days
+ *   1 Review trader terms   2 Who traded   3 Secure last month   4 Trading days
  *   5 Mixed interest      6 Interest     7 Tally (gross → total payable)   8 Finalise & archive */
 (function () {
   "use strict";
@@ -41,9 +41,9 @@
   function msg(text, kind) { var el = $("mwMsg"); if (el) BO().status(el, text, kind); }
 
   var STEPS = [
-    { id: "secure", t: "Secure last month", d: "Lock last month’s trader sheets so they stay exactly as issued" },
+    { id: "terms", t: "Review trader terms", d: "Check every trader’s terms for this month first: pay %, salary, fund and deposit, interest rate, greek and facility costs, account code" },
     { id: "traders", t: "Who traded", d: "Choose who traded this month, add new traders, close out those who left" },
-    { id: "terms", t: "Trader data", d: "Pay %, salary, fund and deposit, interest rate, greek and facility costs, account code" },
+    { id: "secure", t: "Secure last month", d: "Lock last month’s trader sheets so they stay exactly as issued" },
     { id: "days", t: "Trading days", d: "The month’s trading days from the calendar, and fewer days for a trader if needed" },
     { id: "mixed", t: "Mixed interest", d: "For traders whose fund or deposit changed during the month" },
     { id: "interest", t: "Interest", d: "Broker sheet interest against the minimum; the higher is charged" },
@@ -94,7 +94,7 @@
   function defaultStep() {
     if (!draft()) return "tally";
     var last = store("mw_last_" + b().id + "_" + S.month);
-    return last || "secure";
+    return last || "terms";
   }
   function visited(id) { return (store("mw_seen_" + b().id + "_" + S.month) || []).indexOf(id) >= 0; }
   function markVisited(id) { var v = store("mw_seen_" + b().id + "_" + S.month) || []; if (v.indexOf(id) < 0) { v.push(id); store("mw_seen_" + b().id + "_" + S.month, v); } }
@@ -230,7 +230,7 @@
   }
   function empty() { return panel("info", "No traders in this month yet", "Go to <em>Who traded</em> and switch on the traders who traded.", '<button type="button" class="btn btn--gold btn--sm" data-nav="traders">Who traded →</button>'); }
 
-  /* ================================================================ 1 secure last month */
+  /* ================================================================ 3 secure last month */
   var RENDER = {};
   RENDER.secure = function () {
     var p = S.D.prev;
@@ -302,7 +302,7 @@
       (admin ? '<p class="bo-hint mw-small">Closing out a trader who has quit records their residual loss, unrecovered salary, deposit and final settlement, and closes their account. You come back here afterwards.</p>' : "");
   };
 
-  /* ================================================================ 3 trader data */
+  /* ================================================================ 1 review trader terms */
   RENDER.terms = function () {
     if (!E().length) return empty();
     var ed = draft(), admin = isAdmin();
@@ -326,7 +326,9 @@
     var foot = ed && admin ? '<div class="mw-sub">' +
       '<label class="pf pf--check"><input type="checkbox" id="mwTermsApply"' + (S.termsApply ? " checked" : "") + "> <span>Also make these each trader’s <strong>standing terms</strong>, used for future months" + (changed.length ? " (" + changed.length + " trader" + (changed.length === 1 ? "" : "s") + " changed)" : "") + "</span></label>" +
       '<label class="tt-f mw-comment"><span>Comment for the change log</span><input id="mwTermsComment" maxlength="500" value="' + esc(S.termsComment || "Reviewed in the " + mLabel(S.month, true) + " tally") + '"></label></div>' : "";
-    return '<p class="bo-hint">Pre-filled from each trader’s standing terms. Change anything that is different this month; <span class="mw-key is-diff">highlighted</span> cells differ from the standing terms. Interest per day = (fund − deposit) × rate ÷ 365.</p>' +
+    return (ed ? panel("info", "Start here: review every trader’s terms for " + esc(mLabel(S.month, true)),
+        "Each row is pre-filled from the trader’s standing terms. Fix anything that changes this month (a new fund, pay %, salary, costs or account code) right here; there is no need to edit traders anywhere else first. Someone joined or left? That is the next step, <em>Who traded</em>.") : "") +
+      '<p class="bo-hint">Change anything that is different this month; <span class="mw-key is-diff">highlighted</span> cells differ from the standing terms. Interest per day = (fund − deposit) × rate ÷ 365.</p>' +
       '<p class="mw-scrollhint">Scroll sideways for more columns →</p><div class="bo-table-wrap"><table class="bo-table tt-table mw-table mw-terms"><thead><tr><th>Trader</th><th>Account code</th><th class="num">Trader pay %</th><th class="num">Salary</th><th class="num">Fund</th><th class="num">Deposit</th><th class="num">Rate % / year</th><th class="num">Interest / day</th><th class="num">Greek</th><th class="num">Facility + GST</th>' + (tech ? '<th class="num">Technical</th>' : "") + '<th>Min. interest</th></tr></thead><tbody>' +
       rows + "</tbody></table></div>" + foot;
   };
@@ -590,7 +592,7 @@
     function names(list) { return list.map(function (e) { return esc(e.name); }).join(", "); }
     var prevOk = !D.prev || (D.prev.status === "final" && archived(D.prev.archive, D.prev.entries));
     return sum + '<ul class="mw-checks">' +
-      item(prevOk, prevOk ? "Last month is secured" : "Last month is not archived", prevOk ? "" : "Go back to step 1 and archive " + (D.prev ? mLabel(D.prev.month) : "it") + ".") +
+      item(prevOk, prevOk ? "Last month is secured" : "Last month is not archived", prevOk ? "" : "Go back to step 3 and archive " + (D.prev ? mLabel(D.prev.month) : "it") + ".") +
       item(!mg.length, mg.length ? "Gross missing for " + mg.length : "Gross entered for every trader", mg.length ? names(mg) : "") +
       item(!mi.length, mi.length ? "Sheet interest missing for " + mi.length : "Interest checked for every trader", mi.length ? names(mi) + ". They are charged the minimum unless you enter the sheet interest." : "") +
       item(!mx.length, mx.length ? "Mixed interest needs a look" : "Mixed interest days add up", mx.length ? names(mx) : "") +
@@ -780,7 +782,7 @@
       if (c.trim().length < 3) return msg("Add a short reason to delete the month.", "err");
       body = { comment: c };
     }
-    BO().api("POST", "/api/tally/months/" + S.month + "/delete", body).then(function () { S.dirty = false; if (window.BOLedger) window.BOLedger.invalidate(); window.BOTally.go("months"); })
+    BO().api("POST", "/api/tally/months/" + S.month + "/delete", body).then(function () { S.dirty = false; try { localStorage.removeItem("mask_bo_mw_seen_" + b().id + "_" + S.month); localStorage.removeItem("mask_bo_mw_last_" + b().id + "_" + S.month); } catch (e) {} if (window.BOLedger) window.BOLedger.invalidate(); window.BOTally.go("months"); })
       .catch(function (err) { msg(err.message, "err"); });
   }
   function changeRule() {

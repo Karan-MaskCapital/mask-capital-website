@@ -106,7 +106,7 @@
         { k: "_keeps", label: "Jayesh Mehta keeps", num: true, calc: function (r) { return fmt((+r.jm_pct || 0) - (+r.payout_pct || 0) - (+r.mg_pct || 0)) + "%"; } },
       ] },
     { id: "funds", title: "Fund history", icon: "₹", key: "id", create: true, del: true,
-      desc: "The dates each trader's fund changed, used for the 12-month return on fund. This fills itself in: whenever a month's tally is saved with a different fund (step 3, or mixed-interest rows in step 5), a row is added from the date it changed, and closing out a trader sets the fund to 0. Add a row here only to correct the history or record a change that happened outside a tally.",
+      desc: "The dates each trader's fund changed, used for the 12-month return on fund. This fills itself in: whenever a month's tally is saved with a different fund (step 1, or mixed-interest rows in step 5), a row is added from the date it changed, and closing out a trader sets the fund to 0. Add a row here only to correct the history or record a change that happened outside a tally.",
       cols: [
         { k: "trader_id", label: "Trader", type: "trader" },
         { k: "eff_date", label: "From", type: "date", show: function (r) { return r.eff_date <= "2000-01-01" ? '<span class="tt-dim">Earliest</span>' : esc(dLabel(r.eff_date)); } },

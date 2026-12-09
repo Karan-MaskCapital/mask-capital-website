@@ -198,8 +198,8 @@
         ? '<div><span class="hm-next__k">In progress</span><h2 class="hm-next__t">' + mLabel(draft.month, true) + ' is a draft</h2><p class="hm-next__s">Pick up where you left off. The steps show what is done and what still needs attention.</p></div>' +
           '<button type="button" class="btn btn--gold btn--sm" data-month="' + draft.month + '">Continue ' + mLabel(draft.month) + " →</button>"
         : '<div><span class="hm-next__k">Next</span><h2 class="hm-next__t">Start the ' + mLabel(nm, true) + ' tally</h2><p class="hm-next__s">' +
-          (lastFinal ? mLabel(lastFinal.month, true) + " is final" + (lastFinal.archived >= lastFinal.traders ? " and its trader sheets are archived." : ". Its trader sheets are not archived yet; that is the first step.") : "No months yet.") +
-          " Every active trader is added with their current terms and carry-forwards; step 2 lets you choose who traded.</p></div>" +
+          (lastFinal ? mLabel(lastFinal.month, true) + " is final" + (lastFinal.archived >= lastFinal.traders ? " and its trader sheets are archived." : ". Its trader sheets are not archived yet; the steps cover that too.") : "No months yet.") +
+          " Step 1 is reviewing every trader’s terms for the month; the steps then take you through who traded, days, interest and the tally.</p></div>" +
           '<button type="button" class="btn btn--gold btn--sm" data-start="' + nm + '">Start ' + mLabel(nm) + " →</button>";
       var jm = 0, mg = 0;
       ms.forEach(function (m) { jm += +m.jm_share || 0; mg += +m.mg_share || 0; });
@@ -240,10 +240,10 @@
   });
   function startMonth(month, st) {
     if (!/^\d{4}-\d{2}$/.test(month)) return msg(st, "Choose a month.", "err");
-    if (!confirm("Start the " + mLabel(month, true) + " tally for " + broker().name + "?\n\nEvery active trader is added with their current terms; you choose who traded in step 2.")) return;
+    if (!confirm("Start the " + mLabel(month, true) + " tally for " + broker().name + "?\n\nStep 1 is reviewing every trader’s terms for the month (pay %, salary, fund, costs). Nothing needs to be changed anywhere else first.")) return;
     msg(st, "Creating…");
     BO().api("POST", "/api/tally/months", { month: month })
-      .then(function () { msg(st, ""); if (window.BOLedger) window.BOLedger.invalidate(); go(month + "/secure"); })
+      .then(function () { msg(st, ""); if (window.BOLedger) window.BOLedger.invalidate(); go(month + "/terms"); })
       .catch(function (err) { msg(st, err.message, "err"); });
   }
 
