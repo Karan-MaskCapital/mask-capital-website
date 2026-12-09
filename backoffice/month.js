@@ -41,7 +41,7 @@
   function msg(text, kind) { var el = $("mwMsg"); if (el) BO().status(el, text, kind); }
 
   var STEPS = [
-    { id: "terms", t: "Review trader terms", d: "Check every trader’s terms for this month first: pay %, salary, fund and deposit, interest rate, greek and facility costs, account code" },
+    { id: "terms", t: "Review trader terms", d: "Check every trader’s terms for this month first: pay %, salary, fund and deposit, interest rate, greek and facility costs, MG share, account code" },
     { id: "traders", t: "Who traded", d: "Choose who traded this month, add new traders, close out those who left" },
     { id: "secure", t: "Secure last month", d: "Lock last month’s trader sheets so they stay exactly as issued" },
     { id: "days", t: "Trading days", d: "The month’s trading days from the calendar, and fewer days for a trader if needed" },
@@ -106,7 +106,7 @@
   function mixedBad() { return E().filter(function (e) { return live(e) && e.mixed && (!e.mixed_rows.length || mixedDays(e) !== tDays(e)); }); }
   function mixedDays(e) { return e.mixed_rows.reduce(function (a, r) { return a + C.mixedRow(r).days; }, 0); }
   function termDiffs(e) {
-    return [["trader_pct", "std_pct"], ["salary", "std_salary"], ["fund", "std_fund"], ["deposit", "std_deposit"], ["interest_rate", "std_rate"], ["greek", "std_greek"], ["facility", "std_facility"], ["technical", "std_technical"]]
+    return [["trader_pct", "std_pct"], ["salary", "std_salary"], ["fund", "std_fund"], ["deposit", "std_deposit"], ["interest_rate", "std_rate"], ["greek", "std_greek"], ["facility", "std_facility"], ["technical", "std_technical"], ["mg_pct", "std_mg"]]
       .filter(function (p) { return !same(e[p[0]], e[p[1]]); }).map(function (p) { return p[0]; })
       .concat(!e.legacy && (e.min_on ? 1 : 0) !== (e.std_min_on ? 1 : 0) ? ["min_on"] : [])
       .concat((e.gcom_new || "") !== (e.gcom || "") ? ["gcom"] : []);
@@ -211,7 +211,7 @@
   var LBL = {
     gross: "Gross", loss_cf: "Loss carried forward", grd_interest: "Sheet interest", greek: "Greek cost", facility: "Facility + GST", technical: "Technical cost",
     trader_pct: "Trader pay %", salary: "Salary", salary_cf: "Salary carried forward", fund: "Fund", deposit: "Deposit", interest_rate: "Interest rate % a year",
-    days: "Trading days", incentive_ovr: "Incentive", adjustment: "Adjustment", note: "Note", gcom: "Account code",
+    days: "Trading days", mg_pct: "MG share %", incentive_ovr: "Incentive", adjustment: "Adjustment", note: "Note", gcom: "Account code",
   };
   function numIn(e, k, o) {
     o = o || {};
@@ -320,7 +320,7 @@
         '<td class="' + (d.indexOf("gcom") >= 0 ? "is-diff" : "") + '">' + (editable(e) && admin ? '<input class="mw-code" data-id="' + e.trader_id + '" data-k="gcom" value="' + esc(e.gcom_new || "") + '" placeholder="e.g. GCOM - 41" aria-label="Account code for ' + esc(e.name) + '">' : esc(e.gcom || "–")) + "</td>" +
         c("trader_pct", "std_pct") + c("salary", "std_salary") + c("fund", "std_fund") + c("deposit", "std_deposit") + c("interest_rate", "std_rate") +
         td(isNum(pd) ? "<strong>" + fmt(pd) + "</strong>" : '<span class="tt-dim">–</span>', "mw-calc") +
-        c("greek", "std_greek") + c("facility", "std_facility") + (tech ? c("technical", "std_technical") : "") +
+        c("greek", "std_greek") + c("facility", "std_facility") + (tech ? c("technical", "std_technical") : "") + c("mg_pct", "std_mg") +
         '<td class="ld-c' + (d.indexOf("min_on") >= 0 ? " is-diff" : "") + '">' + (editable(e) ? '<input type="checkbox" data-flag="min_on" data-id="' + e.trader_id + '"' + (e.min_on ? " checked" : "") + ' aria-label="Minimum interest applies for ' + esc(e.name) + '">' : e.legacy ? "–" : e.min_on ? "Yes" : "No") + "</td></tr>";
     }).join("");
     var foot = ed && admin ? '<div class="mw-sub">' +
@@ -328,8 +328,9 @@
       '<label class="tt-f mw-comment"><span>Comment for the change log</span><input id="mwTermsComment" maxlength="500" value="' + esc(S.termsComment || "Reviewed in the " + mLabel(S.month, true) + " tally") + '"></label></div>' : "";
     return (ed ? panel("info", "Start here: review every trader’s terms for " + esc(mLabel(S.month, true)),
         "Each row is pre-filled from the trader’s standing terms. Fix anything that changes this month (a new fund, pay %, salary, costs or account code) right here; there is no need to edit traders anywhere else first. Someone joined or left? That is the next step, <em>Who traded</em>.") : "") +
+      (ed && E().some(function (e) { return live(e) && N(e.mg_pct); }) ? '<p class="bo-hint"><button type="button" class="btn btn--line btn--sm" data-act="p2zero">Set ' + esc(b().p2_label) + ' share to 0% for everyone this month</button></p>' : "") +
       '<p class="bo-hint">Change anything that is different this month; <span class="mw-key is-diff">highlighted</span> cells differ from the standing terms. Interest per day = (fund − deposit) × rate ÷ 365.</p>' +
-      '<p class="mw-scrollhint">Scroll sideways for more columns →</p><div class="bo-table-wrap"><table class="bo-table tt-table mw-table mw-terms"><thead><tr><th>Trader</th><th>Account code</th><th class="num">Trader pay %</th><th class="num">Salary</th><th class="num">Fund</th><th class="num">Deposit</th><th class="num">Rate % / year</th><th class="num">Interest / day</th><th class="num">Greek</th><th class="num">Facility + GST</th>' + (tech ? '<th class="num">Technical</th>' : "") + '<th>Min. interest</th></tr></thead><tbody>' +
+      '<p class="mw-scrollhint">Scroll sideways for more columns →</p><div class="bo-table-wrap"><table class="bo-table tt-table mw-table mw-terms"><thead><tr><th>Trader</th><th>Account code</th><th class="num">Trader pay %</th><th class="num">Salary</th><th class="num">Fund</th><th class="num">Deposit</th><th class="num">Rate % / year</th><th class="num">Interest / day</th><th class="num">Greek</th><th class="num">Facility + GST</th>' + (tech ? '<th class="num">Technical</th>' : "") + '<th class="num">' + esc(b().p2_code) + ' share %</th><th>Min. interest</th></tr></thead><tbody>' +
       rows + "</tbody></table></div>" + foot;
   };
 
@@ -464,7 +465,7 @@
         td("<strong>" + money(e.payable) + "</strong>", "post") +
         td(numIn(e, "salary", { cls: salaryOvr ? "is-ovr" : "" }) + resetBtn(e, "salary", salaryOvr), "post" + (salaryOvr ? " is-ovr" : ""), salaryOvr ? "Standing salary: " + fmt(e.std_salary) : "") +
         td(e.linked_to ? '<span class="tt-dim">see linked</span>' : numIn(e, "incentive_ovr", { value: inc, cls: incOvr ? "is-ovr" : "", show: money(inc) + (N(e.salary) > 0 ? "" : ' <small class="tt-dim">fees</small>') }) + resetBtn(e, "incentive_ovr", incOvr), "post" + (incOvr ? " is-ovr" : ""), incOvr ? "Typed over. Calculated: " + fmt(autoInc(e)) : N(e.salary) > 0 ? "Incentive" : "Professional fees") +
-        td(money(e.jm_share), "ptn") + td(isNum(e.jm_pct) ? fmt(e.jm_pct) + "%" : "–", "ptn") + td(money(e.mg_share), "ptn") + td(isNum(e.mg_pct) ? fmt(e.mg_pct) + "%" : "–", "ptn") +
+        td(money(e.jm_share), "ptn") + td(isNum(e.jm_pct) ? fmt(e.jm_pct) + "%" : "–", "ptn") + td(money(e.mg_share), "ptn") + td(numIn(e, "mg_pct", { show: isNum(e.mg_pct) ? fmt(e.mg_pct) + "%" : "–" }), "ptn") +
         '<td class="mw-notecell"><input class="mw-notein" data-id="' + e.trader_id + '" data-k="note" value="' + esc(e.note || "") + '" maxlength="300" placeholder="Add a note" aria-label="Note for ' + esc(e.name) + '"></td>' +
         '<td class="ld-c">' + (ed ? '<span class="tt-dim" title="Tick cash once the month is final">–</span>' : '<input type="checkbox" data-cash="' + e.trader_id + '"' + (e.cash_received ? " checked" : "") + ' aria-label="Cash received from ' + esc(e.name) + '">') + "</td></tr>";
       if (o) html += '<tr class="tt-detail"><td colspan="20">' + detail(e) + "</td></tr>";
@@ -641,6 +642,7 @@
     if (act === "newtrader") { window.BOTally.returnTo = S.month + "/traders"; return withSave(function () { window.BOTally.go("new-trader"); }); }
     if (act === "savecal") return saveCal(a);
     if (act === "rule") return changeRule();
+    if (act === "p2zero") { E().forEach(function (e) { if (live(e)) e.mg_pct = 0; }); recompute(); setDirty(); return rerender(); }
     if (act === "undocal") { S.calEdits = {}; $("mwCal").innerHTML = calHtml(); }
   });
   root.addEventListener("change", function (ev) {
@@ -715,7 +717,7 @@
       return o;
     });
     var termRows = S.step === "terms" && isAdmin() && S.termsApply ? E().filter(function (e) { return live(e) && termDiffs(e).length; }).map(function (e) {
-      return { id: e.trader_id, payout_pct: e.trader_pct, salary: e.salary, fund: e.fund, deposit: e.deposit, interest_rate: e.interest_rate, greek_cost: e.greek, facility_cost: e.facility, technical_cost: e.technical, min_interest: e.min_on ? 1 : 0, gcom: e.gcom_new };
+      return { id: e.trader_id, payout_pct: e.trader_pct, salary: e.salary, fund: e.fund, deposit: e.deposit, interest_rate: e.interest_rate, greek_cost: e.greek, facility_cost: e.facility, technical_cost: e.technical, min_interest: e.min_on ? 1 : 0, mg_pct: e.mg_pct, gcom: e.gcom_new };
     }) : [];
     var gcomOnly = isAdmin() && !S.termsApply ? E().filter(function (e) { return live(e) && (e.gcom_new || "") !== (e.gcom || ""); }).map(function (e) { return { id: e.trader_id, gcom: e.gcom_new }; }) : [];
     var comment = ($("mwTermsComment") && $("mwTermsComment").value) || S.termsComment || "Reviewed in the " + mLabel(S.month, true) + " tally";
