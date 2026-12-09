@@ -22,12 +22,12 @@
 
   /* ---------------------------------------------------------------- tool definitions */
   var TOOLS = [
-    { id: "days", title: "Trading calendar", icon: "31", key: "month", create: true, del: true,
-      desc: "Trading days for each month (shared by all brokers). A month runs from the Wednesday after the previous month's last Tuesday to its own last Tuesday; this year and next are filled in automatically. Change a row when the broker's month differs. A new tally month takes its days from here, and the minimum interest uses them.",
+    { id: "days", title: "Trading calendar", icon: "31", key: "id", create: true, del: true,
+      desc: "Trading days for each month, for this broker only. Rows are filled in automatically from the broker's rule (last Tuesday to last Tuesday, or the calendar month; change the rule in step 4 of any month). Change a row when a month differs. A new tally month takes its days from here, and the minimum interest uses them.",
       cols: [
         { k: "month", label: "Month", type: "month", createOnly: true, show: function (r) { return "<strong>" + mLabel(r.month) + "</strong>" + (r.auto ? ' <small class="tt-dim">auto</small>' : ""); } },
-        { k: "start_date", label: "Starts (Wed)", type: "date", show: function (r) { return r.start_date ? esc(dLabel(r.start_date)) : '<span class="tt-dim">–</span>'; } },
-        { k: "end_date", label: "Ends (Tue)", type: "date", show: function (r) { return r.end_date ? esc(dLabel(r.end_date)) : '<span class="tt-dim">–</span>'; } },
+        { k: "start_date", label: "Starts", type: "date", show: function (r) { return r.start_date ? esc(dLabel(r.start_date)) : '<span class="tt-dim">–</span>'; } },
+        { k: "end_date", label: "Ends", type: "date", show: function (r) { return r.end_date ? esc(dLabel(r.end_date)) : '<span class="tt-dim">–</span>'; } },
         { k: "days", label: "Days", type: "num", num: true },
         { k: "note", label: "Note", type: "text" },
       ] },

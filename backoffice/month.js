@@ -57,6 +57,8 @@
   function editable(e) { return draft() && !(e && e.legacy); }
   function find(id) { return E().filter(function (x) { return x.trader_id === +id; })[0]; }
   function b() { return S.D.broker; }
+  function rule() { return (S.D.calendar && S.D.calendar.rule) || b().cal_rule || "tuesday"; }
+  var RULES = { tuesday: "Last Tuesday to last Tuesday", month: "Calendar month (1st to last day)" };
   function monthDays() { return S.D.month.days; }
   function tDays(e) { return isNum(e.days) ? +e.days : N(monthDays()); }
   function period() { var c = S.D.calendar || {}; return { start: c.start_date || (c.auto_period || {}).start_date, end: c.end_date || (c.auto_period || {}).end_date }; }
@@ -334,7 +336,8 @@
     var D = S.D, p = period(), ed = draft();
     var top = '<div class="mw-period"><div><small>This month runs</small><strong>' + dLabel(p.start, true) + " → " + dLabel(p.end, true) + "</strong></div>" +
       "<div><small>Trading days</small><strong>" + (isNum(D.month.days) ? D.month.days : "–") + "</strong></div>" +
-      "<div><small>Rule</small><span>From the Wednesday after last month’s last Tuesday, to this month’s last Tuesday</span></div></div>";
+      "<div><small>" + esc(b().code) + " months run</small><span>" + (rule() === "month" ? "Calendar month: the 1st to the last day of the month" : "From the Wednesday after last month’s last Tuesday, to this month’s last Tuesday") + "</span>" +
+      (isAdmin() ? ' <button type="button" class="bo-link" data-act="rule">Change</button>' : "") + "</div></div>";
     var rows = E().filter(live).map(function (e) {
       var custom = isNum(e.days);
       var pd = C.perDay(e.fund, e.deposit, e.interest_rate);
@@ -345,7 +348,7 @@
     }).join("");
     var trader = E().filter(live).length ? '<h4 class="mw-h4">Days per trader</h4><p class="bo-hint">Leave blank to use the month’s ' + (D.month.days || "") + " days. Type fewer days for a trader who did not trade the whole month; their minimum interest follows.</p>" +
       '<div class="bo-table-wrap"><table class="bo-table tt-table mw-table mw-narrow"><thead><tr><th>Trader</th><th class="num">Days this month</th><th class="num">Interest / day</th><th class="num">Minimum interest</th><th>Basis</th></tr></thead><tbody>' + rows + "</tbody></table></div>" : "";
-    var cal = '<details class="mw-cal" open><summary><h4 class="mw-h4">Trading calendar ' + S.month.slice(0, 4) + " and " + (+S.month.slice(0, 4) + 1) + '</h4><span class="tt-dim">shared by all brokers · worked out automatically · editable</span></summary><div id="mwCal">' + calHtml() + "</div></details>";
+    var cal = '<details class="mw-cal" open><summary><h4 class="mw-h4">Trading calendar ' + S.month.slice(0, 4) + " and " + (+S.month.slice(0, 4) + 1) + '</h4><span class="tt-dim">' + esc(b().code) + ' only · worked out automatically · editable</span></summary><div id="mwCal">' + calHtml() + "</div></details>";
     if (!S.cal) loadCal();
     return top + trader + cal;
   };
@@ -366,7 +369,7 @@
         td(admin ? '<input class="tt-num" inputmode="numeric" data-cal="' + r.month + ':days" value="' + esc(r.days == null ? "" : r.days) + '">' : esc(r.days)) +
         '<td class="mw-dim">' + (isAuto ? "Auto" : '<span class="mw-key is-ovr">Changed</span> <small>auto ' + a.days + "</small>") + "</td></tr>";
     }).join("");
-    return '<div class="bo-table-wrap"><table class="bo-table tt-table mw-table mw-narrow"><thead><tr><th>Month</th><th>Starts (Wednesday)</th><th>Ends (Tuesday)</th><th class="num">Days</th><th>Status</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
+    return '<div class="bo-table-wrap"><table class="bo-table tt-table mw-table mw-narrow"><thead><tr><th>Month</th><th>Starts</th><th>Ends</th><th class="num">Days</th><th>Status</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
       (admin ? '<div class="mw-sub mw-calsave"' + (edits ? "" : " hidden") + '><label class="tt-f mw-comment"><span>Comment (required)</span><input id="mwCalComment" maxlength="500" placeholder="e.g. GRD closed the month on Monday 30 Nov"></label>' +
         '<button type="button" class="btn btn--gold btn--sm" data-act="savecal">Save calendar (' + edits + ")</button><button type=\"button\" class=\"bo-link\" data-act=\"undocal\">Undo</button></div>" : "");
   }
@@ -580,7 +583,8 @@
       return sum + (arch ? panel("lock", "🔒 " + mLabel(S.month, true) + " is final and archived", "Every trader sheet and the three reports are stored exactly as issued and can never be changed or deleted. Tick cash in the Tally step as trader payments are settled.")
         : panel("warn", mLabel(S.month, true) + " is final but not archived", "Archive the sheets now so they are kept exactly as issued.", '<button type="button" class="btn btn--gold btn--sm" data-act="archive" data-month="' + S.month + '">🔒 Archive sheets</button>')) +
         '<h4 class="mw-h4">Archived sheets</h4><div id="mwReceipts" data-month="' + S.month + '"><p class="tt-dim">Loading…</p></div>' +
-        (isAdmin() ? '<div class="mw-sub"><p class="bo-hint">Need to correct something? Reopening lets you change the month. The archived sheets stay exactly as they are; when you finalise again, a new version is archived next to them.</p><button type="button" class="btn btn--line btn--sm" data-act="reopen">Reopen for changes</button></div>' : "");
+        (isAdmin() ? '<div class="mw-sub"><p class="bo-hint">Need to correct something? Reopening lets you change the month. The archived sheets stay exactly as they are; when you finalise again, a new version is archived next to them.</p><button type="button" class="btn btn--line btn--sm" data-act="reopen">Reopen for changes</button></div>' +
+          '<div class="mw-sub mw-danger"><p class="bo-hint"><strong>Start this month again from scratch.</strong> Deletes ' + esc(mLabel(S.month, true)) + ' and everything entered for it, so you can start it afresh. The archived sheets are kept as a record; a redone month archives as the next version. Only the latest month can be deleted.</p><button type="button" class="btn btn--line btn--sm mw-delbtn" data-act="delete">Delete this month</button></div>' : "");
     }
     function item(ok, title, text) { return '<li class="mw-chk ' + (ok ? "is-ok" : "is-warn") + '"><span class="mw-chk__i">' + (ok ? "✓" : "!") + "</span><div><strong>" + title + "</strong>" + (text ? "<p>" + text + "</p>" : "") + "</div></li>"; }
     function names(list) { return list.map(function (e) { return esc(e.name); }).join(", "); }
@@ -634,6 +638,7 @@
     if (act === "delete") return del();
     if (act === "newtrader") { window.BOTally.returnTo = S.month + "/traders"; return withSave(function () { window.BOTally.go("new-trader"); }); }
     if (act === "savecal") return saveCal(a);
+    if (act === "rule") return changeRule();
     if (act === "undocal") { S.calEdits = {}; $("mwCal").innerHTML = calHtml(); }
   });
   root.addEventListener("change", function (ev) {
@@ -766,8 +771,28 @@
       .catch(function (err) { msg(err.message, "err"); });
   }
   function del() {
-    if (!confirm("Delete the draft for " + mLabel(S.month, true) + "? Everything entered for it is lost.")) return;
-    BO().api("POST", "/api/tally/months/" + S.month + "/delete").then(function () { S.dirty = false; if (window.BOLedger) window.BOLedger.invalidate(); window.BOTally.go("months"); })
+    var body;
+    if (draft()) { if (!confirm("Delete the draft for " + mLabel(S.month, true) + "? Everything entered for it is lost.")) return; }
+    else {
+      if (!confirm("Delete the FINAL month " + mLabel(S.month, true) + "?\n\nEvery figure entered for it is removed and you can start the month again. The archived trader sheets are kept as a record.")) return;
+      var c = prompt("Type the reason for deleting " + mLabel(S.month, true) + " (kept in the change log):");
+      if (c === null) return;
+      if (c.trim().length < 3) return msg("Add a short reason to delete the month.", "err");
+      body = { comment: c };
+    }
+    BO().api("POST", "/api/tally/months/" + S.month + "/delete", body).then(function () { S.dirty = false; if (window.BOLedger) window.BOLedger.invalidate(); window.BOTally.go("months"); })
+      .catch(function (err) { msg(err.message, "err"); });
+  }
+  function changeRule() {
+    var cur = rule(), next = cur === "month" ? "tuesday" : "month";
+    if (!confirm("Change how " + b().code + " months run?\n\nNow: " + RULES[cur] + "\nNew: " + RULES[next] + "\n\nAutomatic calendar rows for " + b().code + " are worked out again, and draft months take the new days. Rows you edited by hand and final months are not changed. Other brokers are not affected.")) return;
+    var c = prompt("Reason for the change (kept in the change log):", b().code + " runs " + RULES[next].toLowerCase());
+    if (c === null) return;
+    msg("Saving…");
+    (S.dirty ? save() : Promise.resolve())
+      .then(function () { return BO().api("PATCH", "/api/tally/brokers/" + b().id, { broker: { cal_rule: next }, comment: c }); })
+      .then(function () { S.cal = null; if (window.BOTally && window.BOTally.brokers) window.BOTally.brokers(true); return load(); })
+      .then(function () { renderHead(); renderSteps(); renderPanel(); msg(b().code + " months now run: " + RULES[next] + ".", "ok"); })
       .catch(function (err) { msg(err.message, "err"); });
   }
   function saveCal(btn) {

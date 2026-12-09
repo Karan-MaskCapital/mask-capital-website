@@ -109,7 +109,7 @@
           '<span class="bk-card__meta">' + b.traders_active + " active trader" + (b.traders_active === 1 ? "" : "s") + " · " + b.months + " month" + (b.months === 1 ? "" : "s") + " on record</span>" +
           (lf ? '<span class="bk-card__stats"><span><small>Last final</small><strong>' + mLabel(lf.month) + "</strong></span><span><small>NET</small><strong>" + short(lf.net_total) + "</strong></span>" +
             "<span><small>Sheets</small><strong>" + (b.last_final_archived >= lf.traders ? '<span class="bk-ok">Archived</span>' : '<span class="bk-warn">Not archived</span>') + "</strong></span></span>" : "") +
-          '<span class="bk-card__partners">Partners: ' + esc(b.p1_label) + " (" + esc(b.p1_code) + ") · " + esc(b.p2_label) + " (" + esc(b.p2_code) + ")</span>" +
+          '<span class="bk-card__partners">Partners: ' + esc(b.p1_label) + " (" + esc(b.p1_code) + ") · " + esc(b.p2_label) + " (" + esc(b.p2_code) + ")<br>Months: " + (b.cal_rule === "month" ? "1st to last day" : "last Tuesday to last Tuesday") + "</span>" +
         "</button>" +
         '<div class="bk-card__next"><span><small>' + esc(next.k) + "</small>" + esc(next.t) + "</span>" +
           '<button type="button" class="btn btn--gold btn--sm" data-broker="' + esc(b.code) + '" data-to="' + next.go + '">' + esc(next.b) + " →</button></div>" +
@@ -133,7 +133,7 @@
   $("bkForm").addEventListener("submit", function (e) {
     e.preventDefault();
     var st = $("bkStatus");
-    var data = { code: $("bkCode").value.trim(), name: $("bkName").value.trim(), p1_code: $("bkP1c").value.trim(), p1_label: $("bkP1").value.trim(), p2_code: $("bkP2c").value.trim(), p2_label: $("bkP2").value.trim(), note: $("bkNote").value.trim() };
+    var data = { code: $("bkCode").value.trim(), name: $("bkName").value.trim(), p1_code: $("bkP1c").value.trim(), p1_label: $("bkP1").value.trim(), p2_code: $("bkP2c").value.trim(), p2_label: $("bkP2").value.trim(), note: $("bkNote").value.trim(), cal_rule: $("bkRule").value };
     if (!data.code) return msg(st, "Enter a short name, e.g. GRD.", "err");
     var comment = $("bkComment").value.trim();
     if (comment.length < 3) return msg(st, "Add a short comment, e.g. why this broker is being added.", "err");

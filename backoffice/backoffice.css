@@ -740,3 +740,7 @@ td.is-miss .tt-num { border-color: rgba(201,118,79,0.7); }
 .mw-terms td.mw-name { white-space: normal; overflow-wrap: anywhere; }
 .mw-terms .tt-num[data-k=interest_rate], .mw-terms .tt-num[data-k=trader_pct] { width: 3.9rem; }
 @media (max-width: 700px) { .mw-terms .tt-num[data-k], .mx-table .tt-num[data-mx], .mw-terms .mw-code { width: 100%; max-width: 11rem; } .mw-terms td.mw-name { max-width: none; position: static; } .mw-scrollhint { display: none !important; } }
+.mw-danger { border-top: 1px dashed rgba(201,118,79,0.35); }
+.mw-delbtn { border-color: rgba(201,118,79,0.6); color: #e39a7a; }
+.mw-delbtn:hover { background: rgba(201,118,79,0.12); }
+.mw-period .bo-link { display: inline; width: auto; margin: 0 0 0 0.35rem; padding: 0; text-align: left; }

@@ -107,7 +107,8 @@
   }
   function card(t) {
     var e = latestOf(t), cf = carry(t);
-    var life = t.entries.reduce(function (a, x) { a.net += N(x.net_total); a.pay += N(x.payable); return a; }, { net: 0, pay: 0 });
+    // lifetime: each month's own result (NET without the loss brought in), so a carried loss is not counted twice
+    var life = t.entries.reduce(function (a, x) { a.net += N(x.net_total) - N(x.loss_cf); a.pay += N(x.payable); return a; }, { net: 0, pay: 0 });
     var linked = t.linked_to && D.byTrader[t.linked_to];
     var cfTxt = !cf ? "No months yet"
       : (cf.loss || cf.salary) ? [cf.loss ? "loss " + fmt(cf.loss) : "", cf.salary ? "salary " + fmt(cf.salary) : ""].filter(Boolean).join(" · ")
@@ -123,12 +124,12 @@
         kv("Deposit", short(t.deposit)) +
       "</dl>" +
       (e ? '<div class="ld-card__latest"><span class="ld-card__lbl">' + mLabel(e.month) + (e.status === "draft" ? " · draft" : "") + "</span>" +
-        '<div class="ld-card__nums"><span>NET <strong>' + money(e.net_total) + '</strong></span><span>Payable <strong>' + money(e.payable) + "</strong></span></div></div>" : "") +
+        '<div class="ld-card__nums"><span title="Gross after loss C/F and costs, before the trader’s share">NET <strong>' + money(e.net_total) + '</strong></span><span title="Trader’s share of NET plus salary C/F, before salary">Payable <strong>' + money(e.payable) + "</strong></span></div></div>" : "") +
       '<div class="ld-card__chart">' + bars(settled(t), 240, 46) + "</div>" +
       (!t.active && t.exit ? '<footer class="ld-card__foot"><span><span class="ld-card__lbl">Closed</span> ' + (t.exit.left_month ? esc(mLabel(t.exit.left_month)) : "") + "</span>" +
         (t.exit.settled ? '<span class="bo-pill">Settled</span>' : '<span class="bo-pill bo-pill--warn">Settlement open</span>') + "</footer>" : "") +
       '<footer class="ld-card__foot"><span><span class="ld-card__lbl">' + (t.active ? "Carries forward" : "Left with") + "</span> " + (cfTxt === "Nothing" ? '<span class="tt-dim">nothing</span>' : '<span class="tt-neg">' + esc(cfTxt) + "</span>") + "</span>" +
-        '<span><span class="ld-card__lbl">' + t.entries.length + " months</span> NET " + esc(short(life.net)) + "</span></footer>" +
+        '<span title="Total of every month: gross minus costs, before the trader’s share. Losses carried between months are counted once."><span class="ld-card__lbl">' + t.entries.length + " months</span> NET " + esc(short(life.net)) + "</span></footer>" +
       "</article>";
   }
   function kv(k, v) { return "<div><dt>" + esc(k) + "</dt><dd>" + v + "</dd></div>"; }

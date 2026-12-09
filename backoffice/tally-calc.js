@@ -131,20 +131,26 @@ function interestEstimate(trader, days) {
 }
 
 /* ---------------------------------------------------------------- trading calendar
- * A month ends on its last Tuesday; the next month starts on the following Wednesday. */
+ * Each broker has a rule. "tuesday": a month ends on its last Tuesday and the next starts on the following
+ * Wednesday. "month": the calendar month, 1st to last day. */
 function iso(d) { return d.toISOString().slice(0, 10); }
 function lastTuesday(y, m) {
   const d = new Date(Date.UTC(y, m, 0)); // last day of month m (1-12)
   while (d.getUTCDay() !== 2) d.setUTCDate(d.getUTCDate() - 1);
   return d;
 }
-function autoPeriod(month) {
+const CAL_RULES = { tuesday: "Last Tuesday to last Tuesday", month: "Calendar month (1st to last day)" };
+function autoPeriod(month, rule) {
   const [y, m] = month.split("-").map(Number);
+  if (rule === "month") {
+    const first = new Date(Date.UTC(y, m - 1, 1)), last = new Date(Date.UTC(y, m, 0));
+    return { start_date: iso(first), end_date: iso(last), days: spanDays(iso(first), iso(last)) };
+  }
   const end = lastTuesday(y, m);
   const start = lastTuesday(m === 1 ? y - 1 : y, m === 1 ? 12 : m - 1);
   start.setUTCDate(start.getUTCDate() + 1);
   return { start_date: iso(start), end_date: iso(end), days: spanDays(iso(start), iso(end)) };
 }
 
-window.TallyCalc = { N: N, r2: r2, blank: blank, perDay: perDay, spanDays: spanDays, mixedRow: mixedRow, traderDays: traderDays, finalInterest: finalInterest, computeEntry: computeEntry, linkedSalaries: linkedSalaries, computeMonth: computeMonth, carryForward: carryForward, interestEstimate: interestEstimate, lastTuesday: lastTuesday, autoPeriod: autoPeriod };
+window.TallyCalc = { N: N, r2: r2, blank: blank, perDay: perDay, spanDays: spanDays, mixedRow: mixedRow, traderDays: traderDays, finalInterest: finalInterest, computeEntry: computeEntry, linkedSalaries: linkedSalaries, computeMonth: computeMonth, carryForward: carryForward, interestEstimate: interestEstimate, lastTuesday: lastTuesday, CAL_RULES: CAL_RULES, autoPeriod: autoPeriod };
 })();
