@@ -54,6 +54,27 @@
 
   /** the latest month with real figures: final, or a draft where the gross has been entered */
   function latestOf(t) { return t.entries.filter(function (e) { return e.status === "final" || has(e.gross); })[0] || null; }
+  /** 12-month return on fund for a trader (money-weighted IRR on actual dates; see TallyCalc.fundReturn) */
+  function fundRet(t) {
+    if (!D.calMap) {
+      D.calMap = {}; (D.calendar || []).forEach(function (c) { D.calMap[c.month] = c; });
+      D.mixMap = {}; (D.mixed_fund || []).forEach(function (x) { (D.mixMap[x.trader_id] = D.mixMap[x.trader_id] || {})[x.month] = x.fund; });
+      D.fundHist = {}; (D.fund_changes || []).forEach(function (x) { (D.fundHist[x.trader_id] = D.fundHist[x.trader_id] || []).push(x); });
+    }
+    return window.TallyCalc.fundReturn(t.entries, t, { calendar: D.calMap, mixedFund: D.mixMap[t.id] || {}, history: D.fundHist[t.id] || [], rule: (D.broker || {}).cal_rule });
+  }
+  function pct(v) { return (v * 100).toFixed(1) + "%"; }
+  function retHtml(r) {
+    if (!r) return '<div class="ld-card__ret"><span class="ld-card__lbl">12M return on fund</span><span class="tt-dim">No fund allotted</span></div>';
+    var v = r.irr !== null ? r.irr : r.simple, neg = v < 0;
+    var tip = "Money-weighted return (IRR) on the fund over " + mLabel(r.from) + " – " + mLabel(r.to) + " (" + r.months + " month" + (r.months === 1 ? "" : "s") + ", " + r.days + " days)." +
+      " Each month's result is gross minus costs, before the trader's share. Fund is taken month by month: a bigger fund in one month weighs more." +
+      " Result " + fmt(r.result) + " on an average fund of " + fmt(Math.round(r.avg_fund)) + "; simple annual return " + pct(r.simple) + "." +
+      (r.estimated ? " No fund history covers " + r.estimated + " of these months, so the trader's current fund is used for them. Add the dates the fund changed under Setup → Fund history." : " Fund per month comes from the fund history (Setup → Fund history) and, from Nov 2026, from each month's own figures.");
+    return '<div class="ld-card__ret" title="' + esc(tip) + '"><span class="ld-card__lbl">12M return on fund</span>' +
+      '<strong class="' + (neg ? "tt-neg" : "ld-pos") + '">' + (v === null ? "–" : pct(v) + " <small>p.a.</small>") + "</strong>" +
+      '<span class="ld-card__retsub">avg fund ' + esc(short(r.avg_fund)) + " · " + r.months + "M" + (r.estimated ? ' · <span class="ld-est">fund est. ' + r.estimated + "M</span>" : "") + "</span></div>";
+  }
   function settled(t) { var l = latestOf(t); return l ? t.entries.slice(t.entries.indexOf(l)) : []; }
   function carry(t) {
     var e = latestOf(t);
@@ -108,6 +129,7 @@
   function card(t) {
     var e = latestOf(t), cf = carry(t);
     // lifetime: each month's own result (NET without the loss brought in), so a carried loss is not counted twice
+    var ret = fundRet(t);
     var life = t.entries.reduce(function (a, x) { a.net += N(x.net_total) - N(x.loss_cf); a.pay += N(x.payable); return a; }, { net: 0, pay: 0 });
     var linked = t.linked_to && D.byTrader[t.linked_to];
     var cfTxt = !cf ? "No months yet"
@@ -125,7 +147,7 @@
       "</dl>" +
       (e ? '<div class="ld-card__latest"><span class="ld-card__lbl">' + mLabel(e.month) + (e.status === "draft" ? " · draft" : "") + "</span>" +
         '<div class="ld-card__nums"><span title="Gross after loss C/F and costs, before the trader’s share">NET <strong>' + money(e.net_total) + '</strong></span><span title="Trader’s share of NET plus salary C/F, before salary">Payable <strong>' + money(e.payable) + "</strong></span></div></div>" : "") +
-      '<div class="ld-card__chart">' + bars(settled(t), 240, 46) + "</div>" +
+      '<div class="ld-card__chart">' + bars(settled(t), 240, 46) + "</div>" + retHtml(ret) +
       (!t.active && t.exit ? '<footer class="ld-card__foot"><span><span class="ld-card__lbl">Closed</span> ' + (t.exit.left_month ? esc(mLabel(t.exit.left_month)) : "") + "</span>" +
         (t.exit.settled ? '<span class="bo-pill">Settled</span>' : '<span class="bo-pill bo-pill--warn">Settlement open</span>') + "</footer>" : "") +
       '<footer class="ld-card__foot"><span><span class="ld-card__lbl">' + (t.active ? "Carries forward" : "Left with") + "</span> " + (cfTxt === "Nothing" ? '<span class="tt-dim">nothing</span>' : '<span class="tt-neg">' + esc(cfTxt) + "</span>") + "</span>" +

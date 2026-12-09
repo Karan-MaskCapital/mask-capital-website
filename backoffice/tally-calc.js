@@ -152,5 +152,64 @@ function autoPeriod(month, rule) {
   return { start_date: iso(start), end_date: iso(end), days: spanDays(iso(start), iso(end)) };
 }
 
-window.TallyCalc = { N: N, r2: r2, blank: blank, perDay: perDay, spanDays: spanDays, mixedRow: mixedRow, traderDays: traderDays, finalInterest: finalInterest, computeEntry: computeEntry, linkedSalaries: linkedSalaries, computeMonth: computeMonth, carryForward: carryForward, interestEstimate: interestEstimate, lastTuesday: lastTuesday, CAL_RULES: CAL_RULES, autoPeriod: autoPeriod };
+/* ---------------------------------------------------------------- return on fund (last 12 months)
+ * A money-weighted IRR on actual dates (XIRR). Each month the fund goes in on the month's first day and comes back
+ * on the day after its last day, together with that month's own result (gross − costs, before the trader's share;
+ * the loss brought in is left out so a loss is not counted twice). Consecutive months therefore roll the fund over,
+ * a change of fund shows up as money added or taken out, and months not traded hold no money.
+ * Fund per month: the day-weighted fund from mixed-interest rows, else the fund recorded on a month entered in the
+ * back office, else the day-weighted fund from the trader's fund history (dated changes), else the trader's standing
+ * fund (counted as `estimated`). A month whose fund is 0 holds no money and is left out. */
+function dayNo(s) { return Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / 864e5; }
+function xirr(flows) {
+  if (!flows.some((f) => f.v > 0) || !flows.some((f) => f.v < 0)) return null;
+  const d0 = Math.min(...flows.map((f) => f.d));
+  const npv = (r) => flows.reduce((a, f) => a + f.v / Math.pow(1 + r, (f.d - d0) / 365), 0);
+  let lo = -0.9999, hi = 100, flo = npv(lo), fhi = npv(hi);
+  if (!isFinite(flo) || !isFinite(fhi) || flo * fhi > 0) return null;
+  for (let i = 0; i < 300; i++) {
+    const mid = (lo + hi) / 2, fm = npv(mid);
+    if (Math.abs(fm) < 1e-6 || hi - lo < 1e-10) return mid;
+    if (fm * flo > 0) { lo = mid; flo = fm; } else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+/** day-weighted fund over [start, end] from dated changes [{eff_date, fund}]; null if the history starts after `end` */
+function historyFund(changes, start, end) {
+  if (!changes || !changes.length) return null;
+  const list = changes.slice().sort((a, b) => (a.eff_date < b.eff_date ? -1 : 1));
+  if (list[0].eff_date > end) return null;
+  let total = 0, n = 0;
+  for (let d = dayNo(start), last = dayNo(end); d <= last; d++) {
+    let f = null;
+    for (const c of list) { if (dayNo(c.eff_date) <= d) f = N(c.fund); else break; }
+    if (f !== null) { total += f; n++; }
+  }
+  return n ? total / n : null;
+}
+function fundReturn(entries, trader, opts) {
+  opts = opts || {};
+  const cal = opts.calendar || {}, mixed = opts.mixedFund || {}, n = opts.months || 12;
+  const rows = entries.filter((e) => e.status === "final" || !blank(e.gross))
+    .sort((a, b) => (a.month < b.month ? 1 : -1)).slice(0, n).reverse();
+  const flows = [];
+  let capDays = 0, days = 0, result = 0, used = 0, estimated = 0;
+  for (const e of rows) {
+    const c = cal[e.month], auto = autoPeriod(e.month, opts.rule);
+    const start = (c && c.start_date) || auto.start_date, end = (c && c.end_date) || auto.end_date;
+    let cap = mixed[e.month], est = false;
+    if (!(cap > 0) && !e.legacy && N(e.fund) > 0) cap = N(e.fund);
+    if (!(cap > 0)) { const h = historyFund(opts.history, start, end); if (h !== null) cap = h; }
+    if (cap === undefined || cap === null || (!(cap > 0) && !(opts.history && opts.history.length))) { cap = N(trader && trader.fund); est = true; }
+    if (!(cap > 0)) continue;
+    const r = N(e.net_total) - N(e.loss_cf), len = spanDays(start, end);
+    flows.push({ d: dayNo(start), v: -cap }, { d: dayNo(end) + 1, v: cap + r });
+    capDays += cap * len; days += len; result += r; used++; if (est) estimated++;
+  }
+  if (!used) return null;
+  const irr = xirr(flows), avg = capDays / days;
+  return { irr, months: used, days, avg_fund: avg, result: r2(result), simple: avg ? (result / avg) * (365 / days) : null, estimated, from: rows[0].month, to: rows[rows.length - 1].month };
+}
+
+window.TallyCalc = { N: N, r2: r2, blank: blank, perDay: perDay, spanDays: spanDays, mixedRow: mixedRow, traderDays: traderDays, finalInterest: finalInterest, computeEntry: computeEntry, linkedSalaries: linkedSalaries, computeMonth: computeMonth, carryForward: carryForward, interestEstimate: interestEstimate, lastTuesday: lastTuesday, CAL_RULES: CAL_RULES, autoPeriod: autoPeriod, xirr: xirr, historyFund: historyFund, fundReturn: fundReturn };
 })();

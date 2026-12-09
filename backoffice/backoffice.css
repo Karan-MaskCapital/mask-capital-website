@@ -744,3 +744,9 @@ td.is-miss .tt-num { border-color: rgba(201,118,79,0.7); }
 .mw-delbtn { border-color: rgba(201,118,79,0.6); color: #e39a7a; }
 .mw-delbtn:hover { background: rgba(201,118,79,0.12); }
 .mw-period .bo-link { display: inline; width: auto; margin: 0 0 0 0.35rem; padding: 0; text-align: left; }
+.ld-card__ret { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.25rem 0.7rem; padding: 0.65rem 0 0.2rem; border-top: 1px solid var(--line); margin-top: 0.6rem; }
+.ld-card__ret strong { font-size: 1.15rem; font-variant-numeric: lining-nums tabular-nums; }
+.ld-card__ret strong small { font-size: 0.68rem; font-weight: 400; color: var(--mist); letter-spacing: 0.04em; }
+.ld-card__retsub { font-size: 0.74rem; color: var(--mist); }
+.ld-pos { color: #a8dcb9; }
+.ld-est { color: #e8b67f; }

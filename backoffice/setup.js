@@ -105,6 +105,14 @@
         { k: "mg_pct", label: "MG %", type: "num", num: true, suffix: "%" },
         { k: "_keeps", label: "Jayesh Mehta keeps", num: true, calc: function (r) { return fmt((+r.jm_pct || 0) - (+r.payout_pct || 0) - (+r.mg_pct || 0)) + "%"; } },
       ] },
+    { id: "funds", title: "Fund history", icon: "₹", key: "id", create: true, del: true,
+      desc: "The dates each trader's fund changed, used for the 12-month return on fund on the trader cards. Add a row whenever a fund is upgraded, downgraded or closed (fund 0). Months entered in the back office from Nov 2026 also record their own fund.",
+      cols: [
+        { k: "trader_id", label: "Trader", type: "trader" },
+        { k: "eff_date", label: "From", type: "date", show: function (r) { return r.eff_date <= "2000-01-01" ? '<span class="tt-dim">Earliest</span>' : esc(dLabel(r.eff_date)); } },
+        { k: "fund", label: "Fund", type: "num", num: true },
+        { k: "note", label: "Note", type: "text" },
+      ] },
     { id: "running", title: "Running totals", icon: "Σ", key: "id",
       desc: "Jayesh Mehta and MG running totals on the GRD Tally reports = opening figure + every month's share. Change the opening only to correct or reset a running total.",
       cols: [
