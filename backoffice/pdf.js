@@ -33,7 +33,7 @@
   /* Google Sheets TEXT(date, "YYYY-MM00") -> "2026-1000" (kept exactly as the sheet names files) */
   function sheetDate(month) { return month.slice(0, 4) + "-" + month.slice(5, 7) + "00"; }
   function safe(s) { return String(s).replace(/[\\/:*?"<>|]+/g, "-").trim(); }
-  function fileName(month, name) { return sheetDate(month) + " - " + safe(name) + " - " + BK().code + " Trader Sheet.pdf"; }
+  function fileName(month, name) { return sheetDate(month) + " - " + safe(name) + " - Trader Sheet.pdf"; }
 
   /* the open broker; names and partner labels on every sheet come from it */
   var GRD = { code: "GRD", name: "GRD", p1_code: "JM", p1_label: "Jayesh Mehta", p2_code: "MG", p2_label: "MG" };
@@ -57,7 +57,7 @@
   function footer(doc, W, H, M, extra) {
     doc.setDrawColor.apply(doc, GOLD); doc.setLineWidth(0.8); doc.line(M, H - 34, W - M, H - 34);
     doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor.apply(doc, GREY);
-    doc.text("Generated " + new Date().toLocaleString("en-IN") + " from the MASK Capital back office. Amounts in INR." + (extra || ""), M, H - 20);
+    doc.text("Generated " + new Date().toLocaleString("en-IN") + ". Amounts in INR." + (extra || ""), M, H - 20);
   }
 
   /* ---------------------------------------------------------------- one trader's sheet (the receipt) */
@@ -65,11 +65,9 @@
     var bk = BK(), month = monthRow.month, p = month.split("-");
     var doc = new window.jspdf.jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
     var W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 40;
-    header(doc, sheetDate(month) + " - " + e.name + " - " + bk.code + " Trader Sheet", "MASK CAPITAL MANAGEMENT  ·  BACK OFFICE", monthRow, W, M);
+    header(doc, sheetDate(month) + " - " + e.name + " - Trader Sheet", "TRADER SHEET", monthRow, W, M);
 
     doc.setTextColor.apply(doc, INK); doc.setFontSize(10);
-    doc.setFont("helvetica", "bold"); doc.text(bk.p1_label, M, 92);
-    doc.text(bk.name, W - M, 92, { align: "right" });
     doc.setFont("helvetica", "normal"); doc.setTextColor.apply(doc, GREY);
     doc.text("Trader: " + e.name + "   ·   Trader share " + f(e.trader_pct) + "%   ·   Salary " + (f(e.salary) || "0"), M, 108);
     if (monthRow.status !== "final") { doc.setTextColor.apply(doc, RED); doc.setFont("helvetica", "bold"); doc.text("DRAFT - not finalised", W - M, 108, { align: "right" }); }
@@ -176,6 +174,7 @@
     var bk = BK();
     return {
       month:   { h: "Year", w: 64, l: true },
+      dname:   { h: "Trader", l: true },
       account: { h: "Account", w: 78, l: true },
       gross:   { h: "Gross", sum: true },
       loss_cf: { h: "Loss Carry Forward", sum: true },
@@ -191,8 +190,8 @@
       fees:    { h: "Professional Fees (INR)", sum: true },
       cash:    { h: "Cash Received", c: true },
       jm80:    { h: "80% less payable", sum: true },
-      jm:      { h: bk.p1_label + " (INR)", sum: true },
-      jmpct:   { h: bk.p1_label + " (%)", pct: true },
+      jm:      { h: bk.p1_code + " (INR)", sum: true },
+      jmpct:   { h: bk.p1_code + " (%)", pct: true },
       jmrun:   { h: bk.p1_code + " Running Total (INR)" },
       mg:      { h: bk.p2_label + " (INR)", sum: true },
       mgpct:   { h: bk.p2_label + " (%)", pct: true },
@@ -204,9 +203,10 @@
   function reports() {
     var bk = BK();
     return {
-      p1: { title: bk.code + " Tally - " + bk.p1_code, cols: BASE.concat(["tpct", "sal_cf", "payable", "salary", "incent", "fees", "cash", "jm80", "jm", "jmpct", "jmrun", "mg", "mgpct", "mgrun"]) },
-      p2: { title: bk.code + " Tally - " + bk.p2_code, cols: BASE.concat(["sal_cf", "payable", "salary", "incent", "mg", "mgpct", "mgrun"]) },
-      pay: { title: bk.code + " Trader Pay", cols: BASE.concat(["sal_cf", "payable", "salary", "incent"]), skipNegative: true },
+      p1: { title: "Tally - " + bk.p1_code, cols: BASE.concat(["tpct", "sal_cf", "payable", "salary", "incent", "fees", "cash", "jm80", "jm", "jmpct", "jmrun", "mg", "mgpct", "mgrun"]) },
+      p2: { title: "Tally - " + bk.p2_code, cols: BASE.concat(["sal_cf", "payable", "salary", "incent", "mg", "mgpct", "mgrun"]) },
+      pay: { title: "Trader Pay", cols: BASE.concat(["sal_cf", "payable", "salary", "incent"]), skipNegative: true },
+      disp: { title: "Incentive Dispatch", file: " ", head: "INCENTIVE DISPATCH", cols: ["dname", "incent"], onlyPositive: true },
     };
   }
   var ALIAS = { jm: "p1", mg: "p2" };
@@ -221,7 +221,7 @@
       else if (N(e.prof_fees) > 0) { incent = 0; fees = e.prof_fees; }
       else incent = has(e.prof_fees) ? e.prof_fees : e.payable;
       return {
-        month: label, account: e.name,
+        month: label, account: e.name, dname: e.name,
         gross: e.gross, loss_cf: e.loss_cf, gross_cf: N(e.gross) + N(e.loss_cf),
         nse_net: e.nse_net, bse_net: e.bse_net, net: e.net_total, tpct: e.trader_pct,
         sal_cf: e.salary_cf, payable: e.payable, salary: e.salary, incent: incent, fees: fees,
@@ -243,14 +243,15 @@
     kind = ALIAS[kind] || kind;
     var R = reports()[kind], COLS = cols(), month = monthRow.month;
     var rows = coordRows(entries, monthRow, running), skipped = 0;
+    if (R.onlyPositive) rows = rows.filter(function (r) { return has(r.incent) && +r.incent > 0; });
     if (R.skipNegative) rows = rows.filter(function (r) { var neg = has(r.incent) && +r.incent < 0; if (neg) skipped++; return !neg; });
     var keys = R.cols.slice();
-    if (entries.some(function (e) { return N(e.bse_net) !== 0; })) keys.splice(keys.indexOf("net"), 0, "nse_net", "bse_net");
+    if (!R.onlyPositive && entries.some(function (e) { return N(e.bse_net) !== 0; })) keys.splice(keys.indexOf("net"), 0, "nse_net", "bse_net");
     if (kind === "p1" && entries.some(function (e) { return e.note; })) keys.push("note");
-    var title = sheetDate(month) + " - " + R.title;
-    var doc = new window.jspdf.jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+    var title = sheetDate(month) + (R.file || " - ") + R.title;
+    var doc = new window.jspdf.jsPDF({ orientation: R.onlyPositive ? "portrait" : "landscape", unit: "pt", format: "a4" });
     var W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 28;
-    header(doc, title, "MASK CAPITAL MANAGEMENT  ·  BACK OFFICE  ·  " + BK().code + " COORDINATION", monthRow, W, M);
+    header(doc, title, R.head || "TRADE TALLY", monthRow, W, M);
     if (monthRow.status !== "final") { doc.setTextColor.apply(doc, RED); doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.text("DRAFT - not finalised", W - M, 80, { align: "right" }); }
 
     var cl = keys.map(function (k) { return COLS[k]; });
@@ -265,7 +266,7 @@
     cl.forEach(function (c, i) { colStyles[i] = { halign: c.l ? "left" : c.c ? "center" : "right" }; if (c.w) colStyles[i].cellWidth = c.w; });
     doc.autoTable({
       startY: 88, margin: { left: M, right: M }, theme: "grid",
-      styles: { font: "helvetica", fontSize: cl.length > 16 ? 6.3 : 7.5, cellPadding: 3, textColor: INK, lineColor: [200, 205, 210], lineWidth: 0.4, overflow: "linebreak" },
+      styles: { font: "helvetica", fontSize: cl.length > 16 ? 6.3 : cl.length < 4 ? 10 : 7.5, cellPadding: 3, textColor: INK, lineColor: [200, 205, 210], lineWidth: 0.4, overflow: "linebreak" },
       headStyles: { fillColor: [20, 40, 58], textColor: 255, halign: "center", valign: "middle", fontStyle: "bold" },
       footStyles: { fillColor: [238, 232, 220], textColor: INK, fontStyle: "bold", halign: "right" },
       columnStyles: colStyles,
@@ -275,8 +276,9 @@
       },
     });
     doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor.apply(doc, GREY);
+    if (R.onlyPositive && !rows.length) doc.text("No trader has a positive incentive this month.", M, doc.lastAutoTable.finalY + 14);
     if (skipped) doc.text(skipped + " trader" + (skipped > 1 ? "s" : "") + " with a negative incentive not shown.", M, doc.lastAutoTable.finalY + 14);
-    doc.text("Generated " + new Date().toLocaleString("en-IN") + " from the MASK Capital back office. Amounts in INR.", M, H - 16);
+    doc.text("Generated " + new Date().toLocaleString("en-IN") + ". Amounts in INR.", M, H - 16);
     return { name: title + ".pdf", blob: doc.output("blob") };
   }
 
@@ -308,7 +310,7 @@
         var zip = new window.JSZip();
         entries.forEach(function (e) { var r = traderSheet(e, monthRow); zip.file(r.name, r.blob); });
         return zip.generateAsync({ type: "blob" }).then(function (blob) {
-          var name = sheetDate(monthRow.month) + " - " + BK().code + " Trader Sheets.zip";
+          var name = sheetDate(monthRow.month) + " - Trader Sheets.zip";
           download(blob, name); return { name: name, count: entries.length };
         });
       });
@@ -321,10 +323,10 @@
     pack: function (entries, monthRow, running) {
       return loadLibs().then(function () {
         var zip = new window.JSZip(), n = 0;
-        ["p1", "p2", "pay"].forEach(function (k) { var r = reportPdf(k, entries, monthRow, running); zip.file(r.name, r.blob); n++; });
+        ["p1", "p2", "pay", "disp"].forEach(function (k) { var r = reportPdf(k, entries, monthRow, running); zip.file(r.name, r.blob); n++; });
         entries.forEach(function (e) { var r = traderSheet(e, monthRow); zip.file(r.name, r.blob); n++; });
         return zip.generateAsync({ type: "blob" }).then(function (blob) {
-          var name = sheetDate(monthRow.month) + " - " + BK().code + " Monthly Package.zip";
+          var name = sheetDate(monthRow.month) + " - Monthly Package.zip";
           download(blob, name); return { name: name, count: n };
         });
       });
@@ -333,7 +335,7 @@
     build: function (entries, monthRow, running) {
       return loadLibs().then(function () {
         var out = [];
-        ["p1", "p2", "pay"].forEach(function (k) {
+        ["p1", "p2", "pay", "disp"].forEach(function (k) {
           var r = reportPdf(k, entries, monthRow, running);
           out.push({ kind: k, trader_id: null, name: r.name, blob: r.blob, snapshot: { report: k, rows: coordRows(entries, monthRow, running).length, running: running } });
         });

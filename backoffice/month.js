@@ -162,9 +162,10 @@
     return '<details class="mw-pack"><summary class="btn btn--line btn--sm">Downloads ▾</summary><div class="mw-pack__menu">' +
       '<button type="button" data-dl="pack"><strong>Monthly package (ZIP)</strong><small>All reports and every trader sheet</small></button>' +
       '<button type="button" data-dl="zip"><strong>Trader sheets (ZIP)</strong><small>One PDF per trader</small></button>' +
-      '<button type="button" data-dl="p1"><strong>' + esc(b().code + " Tally - " + b().p1_code) + "</strong><small>Every column, with running totals</small></button>" +
-      '<button type="button" data-dl="p2"><strong>' + esc(b().code + " Tally - " + b().p2_code) + "</strong><small>Without trader %, fees, cash and " + esc(b().p1_label) + "</small></button>" +
-      '<button type="button" data-dl="pay"><strong>' + esc(b().code + " Trader Pay") + "</strong><small>Leaves out negative incentives</small></button>" +
+      '<button type="button" data-dl="p1"><strong>' + esc("Tally - " + b().p1_code) + "</strong><small>Every column, with running totals</small></button>" +
+      '<button type="button" data-dl="p2"><strong>' + esc("Tally - " + b().p2_code) + "</strong><small>Without trader %, fees, cash and " + esc(b().p1_label) + "</small></button>" +
+      '<button type="button" data-dl="pay"><strong>' + "Trader Pay</strong><small>Leaves out negative incentives</small></button>" +
+      '<button type="button" data-dl="disp"><strong>Incentive Dispatch</strong><small>Trader name and incentive, positive incentives only</small></button>' +
       '<button type="button" data-dl="print"><strong>Print this page</strong></button></div></details>';
   }
   function renderSteps() {
@@ -243,13 +244,13 @@
         p.archive.n + " trader sheet" + (p.archive.n === 1 ? "" : "s") + " stored on " + esc(String(p.archive.at || "").slice(0, 10)) + ". Archived sheets can never be edited or deleted, by anyone. If a trader questions a figure months later, download the sheet exactly as it was issued; the SHA-256 fingerprint proves it is unchanged.") +
         '<div id="mwReceipts" data-month="' + p.month + '"><p class="tt-dim">Loading the archive…</p></div>';
     return panel("warn", "Archive " + mLabel(p.month, true) + " before you start",
-      mLabel(p.month) + " is final but its trader sheets are not archived yet. Archiving makes a PDF of every trader sheet and the three month reports, exactly as they stand now, and stores them permanently. They can never be changed or deleted afterwards, even by accident.",
+      mLabel(p.month) + " is final but its trader sheets are not archived yet. Archiving makes a PDF of every trader sheet and the four month reports, exactly as they stand now, and stores them permanently. They can never be changed or deleted afterwards, even by accident.",
       '<button type="button" class="btn btn--gold btn--sm" data-act="archive" data-month="' + p.month + '">🔒 Archive ' + mLabel(p.month) + " sheets</button>");
   };
   function receiptsTable(month, el) {
     BO().api("GET", "/api/tally/receipts?month=" + month).then(function (j) {
       var rs = j.receipts;
-      var kinds = { trader: "Trader sheet", p1: b().code + " Tally - " + b().p1_code, p2: b().code + " Tally - " + b().p2_code, pay: b().code + " Trader Pay" };
+      var kinds = { trader: "Trader sheet", p1: "Tally - " + b().p1_code, p2: "Tally - " + b().p2_code, pay: "Trader Pay", disp: "Incentive Dispatch" };
       el.innerHTML = rs.length ? '<div class="bo-table-wrap"><table class="bo-table tt-table mw-rec"><thead><tr><th>Sheet</th><th>Version</th><th>Archived</th><th>SHA-256 fingerprint</th><th><span class="sr-only">Download</span></th></tr></thead><tbody>' +
         rs.map(function (r) {
           return "<tr><td><strong>" + esc(r.name || kinds[r.kind]) + '</strong><br><small class="tt-dim">' + esc(r.filename) + "</small></td><td>v" + r.version + "</td><td>" + esc(String(r.created_at).slice(0, 16)) + " UTC<br><small class=\"tt-dim\">" + esc(r.created_by || "") + "</small></td>" +
@@ -583,7 +584,7 @@
       stat(b().p1_label, "₹" + short(tot.jm), "") + stat(b().p2_label, "₹" + short(tot.mg), "") + "</div>";
     if (!ed) {
       var arch = archived(D.archive, es.length);
-      return sum + (arch ? panel("lock", "🔒 " + mLabel(S.month, true) + " is final and archived", "Every trader sheet and the three reports are stored exactly as issued and can never be changed or deleted. Tick cash in the Tally step as trader payments are settled.")
+      return sum + (arch ? panel("lock", "🔒 " + mLabel(S.month, true) + " is final and archived", "Every trader sheet and the four reports are stored exactly as issued and can never be changed or deleted. Tick cash in the Tally step as trader payments are settled.")
         : panel("warn", mLabel(S.month, true) + " is final but not archived", "Archive the sheets now so they are kept exactly as issued.", '<button type="button" class="btn btn--gold btn--sm" data-act="archive" data-month="' + S.month + '">🔒 Archive sheets</button>')) +
         '<h4 class="mw-h4">Archived sheets</h4><div id="mwReceipts" data-month="' + S.month + '"><p class="tt-dim">Loading…</p></div>' +
         (isAdmin() ? '<div class="mw-sub"><p class="bo-hint">Need to correct something? Reopening lets you change the month. The archived sheets stay exactly as they are; when you finalise again, a new version is archived next to them.</p><button type="button" class="btn btn--line btn--sm" data-act="reopen">Reopen for changes</button></div>' +
@@ -599,7 +600,7 @@
       item(!mx.length, mx.length ? "Mixed interest needs a look" : "Mixed interest days add up", mx.length ? names(mx) : "") +
       item(true, ovr.length ? ovr.length + " figure" + (ovr.length === 1 ? "" : "s") + " typed over" : "No figures typed over", ovr.length ? names(ovr) + " (highlighted in the Tally step)" : "") +
       "</ul>" +
-      '<div class="mw-final"><div><strong>Finalise &amp; archive ' + esc(mLabel(S.month, true)) + "</strong><p>Locks the month, then stores a PDF of every trader sheet and the " + esc(b().code) + " Tally - " + esc(b().p1_code) + ", " + esc(b().code) + " Tally - " + esc(b().p2_code) + " and " + esc(b().code) + " Trader Pay reports permanently. You can download the monthly package straight after.</p></div>" +
+      '<div class="mw-final"><div><strong>Finalise &amp; archive ' + esc(mLabel(S.month, true)) + "</strong><p>Locks the month, then stores a PDF of every trader sheet and the Tally - " + esc(b().p1_code) + ", Tally - " + esc(b().p2_code) + ", Trader Pay and Incentive Dispatch reports permanently. You can download the monthly package straight after.</p></div>" +
       '<button type="button" class="btn btn--gold" data-act="finalize">🔒 Finalise &amp; archive</button></div>' +
       '<p class="bo-hint mw-small"><button type="button" class="bo-link" data-act="delete">Delete this draft</button></p>';
   };
