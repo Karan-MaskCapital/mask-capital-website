@@ -750,3 +750,6 @@ td.is-miss .tt-num { border-color: rgba(201,118,79,0.7); }
 .ld-card__retsub { font-size: 0.74rem; color: var(--mist); }
 .ld-pos { color: #a8dcb9; }
 .ld-est { color: #e8b67f; }
+.ld-funds { margin: 1.4rem 0; }
+.ld-fundtable { max-width: 860px; }
+.ld-src { font-size: 0.62rem; }

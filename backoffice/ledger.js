@@ -186,6 +186,7 @@
     $("ldtClose").hidden = !isAdmin() || !t.active;
     $("ldtContact").innerHTML = contactHtml(t);
     $("ldtExit").innerHTML = window.BOPeople ? window.BOPeople.exitPanel(t) : "";
+    $("ldtFunds").innerHTML = fundsHtml(t);
 
     var years = []; t.entries.forEach(function (e) { var y = e.month.slice(0, 4); if (years.indexOf(y) < 0) years.push(y); });
     $("ldtYears").innerHTML = ["all"].concat(years).map(function (y) {
@@ -193,6 +194,24 @@
     }).join("");
     renderTraderRows();
   }
+  /** the trader's fund history, newest first, with the 12-month return on fund */
+  function fundsHtml(t) {
+    fundRet(t);
+    var list = (D.fundHist[t.id] || []).slice().sort(function (a, b) { return a.eff_date < b.eff_date ? 1 : -1; });
+    var r = fundRet(t);
+    var head = '<div class="ld-chart__h"><span>Fund history</span>' + (isAdmin() ? '<button type="button" class="bo-link" data-go-funds>Add or correct in Setup → Fund history</button>' : "") + "</div>";
+    if (!list.length) return head + '<p class="tt-dim">No fund changes recorded' + (N(t.fund) ? "; the current fund is " + fmt(t.fund) + "." : ".") + " Each month’s tally records the fund automatically from now on.</p>";
+    var rows = list.map(function (x, i) {
+      var prev = list[i + 1], ch = prev ? N(x.fund) - N(prev.fund) : null;
+      var src = /tally$/.test(x.note || "") ? "Tally" : /^Closed out/.test(x.note || "") ? "Close-out" : /^Sheet comment|^No change noted/.test(x.note || "") ? "Old sheet" : "Entered";
+      return "<tr><td>" + (x.eff_date <= "2000-01-01" ? '<span class="tt-dim">Before records</span>' : esc(dLong(x.eff_date))) + '</td><td class="num"><strong>' + fmt(x.fund) + "</strong></td>" +
+        '<td class="num">' + (ch === null ? '<span class="tt-dim">–</span>' : ch === 0 ? "0" : '<span class="' + (ch < 0 ? "tt-neg" : "ld-pos") + '">' + (ch > 0 ? "+" : "") + short(ch) + "</span>") + "</td>" +
+        '<td><span class="bo-pill ld-src">' + src + '</span> <span class="tt-dim">' + esc(x.note || "") + "</span></td></tr>";
+    }).join("");
+    return head + (r ? '<p class="bo-hint">12-month return on fund: <strong class="' + ((r.irr !== null ? r.irr : r.simple) < 0 ? "tt-neg" : "ld-pos") + '">' + pct(r.irr !== null ? r.irr : r.simple) + " p.a.</strong> on an average fund of " + short(r.avg_fund) + " (" + mLabel(r.from) + " – " + mLabel(r.to) + ").</p>" : "") +
+      '<div class="bo-table-wrap"><table class="bo-table tt-table ld-fundtable"><thead><tr><th>From</th><th class="num">Fund</th><th class="num">Change</th><th>Source</th></tr></thead><tbody>' + rows + "</tbody></table></div>";
+  }
+  function dLong(d) { var x = new Date(d + "T00:00:00"); return x.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }); }
   function traderRows() {
     var t = D.byTrader[cur.id];
     return t.entries.filter(function (e) { return cur.year === "all" || e.month.slice(0, 4) === cur.year; });
@@ -257,6 +276,7 @@
   $("ldtChart").addEventListener("click", function (e) { var r = e.target.closest("[data-month]"); if (r) go(r.getAttribute("data-month")); });
   $("ldtBody").addEventListener("change", onCash);
   $("ldtEdit").addEventListener("click", function () { go("setup:traders"); });
+  $("ldtFunds").addEventListener("click", function (e) { if (e.target.closest("[data-go-funds]")) go("setup:funds"); });
   $("ldtClose").addEventListener("click", function () { go("close:" + cur.id); });
   $("ldtContact").addEventListener("click", function (e) { if (e.target.closest("[data-go-setup]")) go("setup:contact"); });
   $("ldAdd").addEventListener("click", function () { go("new-trader"); });
