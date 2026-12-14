@@ -266,12 +266,15 @@
     BO().api("GET", "/api/tally/links?month=" + month).then(function (j) {
       var ls = j.links, open = ls.filter(function (l) { return l.url; }).length, mailOk = j.email_ready;
       S.linkRows = ls;
-      function mailBtn(l) { return mailOk && l.email && l.sheet_version ? ' <button type="button" class="btn btn--line btn--sm" data-lnk-mail="' + l.trader_id + '">' + (l.emailed_at && !l.used_at ? "Email again" : "Email") + "</button>" : ""; }
+      function mailBtn(l) {
+        return (mailOk && l.email && l.sheet_version ? ' <button type="button" class="btn btn--line btn--sm" data-lnk-mail="' + l.trader_id + '">' + (l.emailed_at && !l.used_at ? "Email again" : "Email") + "</button>" : "") +
+          (mailOk && l.sheet_version ? ' <button type="button" class="bo-link" data-lnk-test="' + l.trader_id + '">Test to me</button>' : "");
+      }
       var rows = ls.map(function (l) {
         var st, act = "";
         var stale = l.link_version && l.sheet_version && l.link_version < l.sheet_version;
         if (!l.sheet_version) st = '<span class="tt-dim">No archived sheet</span>';
-        else if (l.used_at) { st = '<span class="bk-ok">✓ Downloaded ' + esc(dt(l.used_at)) + "</span>"; act = '<button type="button" class="bo-link" data-lnk-make="' + l.trader_id + '">New link</button>'; }
+        else if (l.used_at) { st = '<span class="bk-ok">✓ Downloaded ' + esc(dt(l.used_at)) + "</span>"; act = '<button type="button" class="bo-link" data-lnk-make="' + l.trader_id + '">New link</button>' + mailBtn(l); }
         else if (l.url) {
           st = (l.emailed_at ? "Emailed " + esc(dt(l.emailed_at)) + " · not downloaded yet" : "Link ready · not downloaded yet") + (stale ? ' <span class="tt-neg">(older sheet version)</span>' : "");
           act = '<button type="button" class="btn btn--line btn--sm" data-lnk-copy="' + esc(l.url) + '">Copy link</button>' + mailBtn(l) + ' <button type="button" class="bo-link" data-lnk-make="' + l.trader_id + '">New link</button> <button type="button" class="bo-link ld-danger" data-lnk-cancel="' + l.link_id + '">Cancel</button>';
@@ -281,7 +284,7 @@
       }).join("");
       var need = ls.filter(function (l) { return l.sheet_version && !l.url && !l.used_at; }).map(function (l) { return l.trader_id; });
       var toMail = ls.filter(function (l) { return l.email && l.sheet_version && !l.used_at && !l.emailed_at; }).map(function (l) { return l.trader_id; });
-      el.innerHTML = (mailOk ? (toMail.length ? '<p><button type="button" class="btn btn--gold btn--sm" data-lnk-mail="' + toMail.join(",") + '">✉ Email ' + toMail.length + " trader" + (toMail.length === 1 ? "" : "s") + " their link</button></p>" : "") + '<p class="bo-hint mw-small"><button type="button" class="bo-link" data-lnk-test="1">Send a test email to yourself</button></p>'
+      el.innerHTML = (mailOk ? (toMail.length ? '<p><button type="button" class="btn btn--gold btn--sm" data-lnk-mail="' + toMail.join(",") + '">✉ Email ' + toMail.length + " trader" + (toMail.length === 1 ? "" : "s") + " their link</button></p>" : "") + '<p class="bo-hint mw-small">To try it first, use <em>Test to me</em> on any trader: you get exactly the email that trader would get, with a real one-time link to their sheet. Their own link is not affected.</p>'
           : '<p class="bo-hint">Email sending is not set up yet, so copy the links for now.</p>') +
         (need.length ? '<p><button type="button" class="btn btn--gold btn--sm" data-lnk-make="' + need.join(",") + '">Make links for ' + (need.length === ls.length ? "every trader" : need.length + " trader" + (need.length === 1 ? "" : "s")) + "</button></p>" : "") +
         '<div class="bo-table-wrap"><table class="bo-table tt-table mw-rec"><thead><tr><th>Trader</th><th>Sheet</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
@@ -683,10 +686,11 @@
       }).catch(function (err) { lmail.disabled = false; msg(err.message, "err"); });
     }
     var ltest = t.closest("[data-lnk-test]"); if (ltest) {
-      var to = prompt("Send a test email to which address?\n\nIt looks exactly like a trader's email, with a sample link. No sheet is sent.", S.testTo || "");
+      var tr = (S.linkRows || []).filter(function (l) { return l.trader_id === +ltest.getAttribute("data-lnk-test"); })[0] || {};
+      var to = prompt("Send " + tr.name + "'s email to which address?\n\nYou get exactly what " + tr.name + " would get, with a real one-time link to their " + mLabel(S.month, true) + " sheet. Nothing is sent to the trader.", S.testTo || "");
       if (!to) return;
       S.testTo = to.trim(); msg("Sending a test…");
-      return BO().api("POST", "/api/tally/links/test", { to: S.testTo }).then(function () { msg("Test email sent to " + S.testTo + ". Check the inbox (and spam).", "ok"); }).catch(function (err) { msg(err.message, "err"); });
+      return BO().api("POST", "/api/tally/links/test", { to: S.testTo, month: S.month, trader_id: tr.trader_id }).then(function () { msg("Test email sent to " + S.testTo + ". Check the inbox (and spam).", "ok"); }).catch(function (err) { msg(err.message, "err"); });
     }
     var lc = t.closest("[data-lnk-copy]"); if (lc) return copyText(lc.getAttribute("data-lnk-copy")).then(function () { lc.textContent = "Copied ✓"; setTimeout(function () { lc.textContent = "Copy link"; }, 2000); });
     var lx = t.closest("[data-lnk-cancel]"); if (lx) {
