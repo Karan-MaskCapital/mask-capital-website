@@ -65,21 +65,19 @@
     var bk = BK(), month = monthRow.month, p = month.split("-");
     var doc = new window.jspdf.jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
     var W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 40;
-    header(doc, sheetDate(month) + " - " + e.name + " - Trader Sheet", "TRADER SHEET", monthRow, W, M);
+    header(doc, sheetDate(month) + " - " + e.name, "TRADER SHEET", monthRow, W, M);
 
-    doc.setTextColor.apply(doc, INK); doc.setFontSize(10);
-    doc.setFont("helvetica", "normal"); doc.setTextColor.apply(doc, GREY);
-    doc.text("Trader: " + e.name + "   ·   Trader share " + f(e.trader_pct) + "%   ·   Salary " + (f(e.salary) || "0"), M, 108);
-    if (monthRow.status !== "final") { doc.setTextColor.apply(doc, RED); doc.setFont("helvetica", "bold"); doc.text("DRAFT - not finalised", W - M, 108, { align: "right" }); }
+    doc.setFontSize(10);
+    if (monthRow.status !== "final") { doc.setTextColor.apply(doc, RED); doc.setFont("helvetica", "bold"); doc.text("DRAFT - not finalised", W - M, 84, { align: "right" }); }
 
     var bse = N(e.bse_net) !== 0;
     var head = ["Month", "Gross Sheet", "Loss Carry Forward", "Gross (C.F.)", "Interest", "Greek Costs", "Facility + Technical"].concat(bse ? ["BSE NET"] : [])
-      .concat(["NET Total Payable", "Trader %", "Salary Carry Forward", "Total Payable", "Salary", N(e.salary) > 0 || e.linked_to ? "Incentive" : "Professional Fees"]);
+      .concat(["NET Total Payable", "Salary Carry Forward", "Total Payable", "Salary", N(e.salary) > 0 || e.linked_to ? "Incentive" : "Professional Fees"]);
     var other = N(e.facility) + N(e.technical);
     var row = [MONTHS[+p[1] - 1].slice(0, 3) + " " + p[0], f(e.gross), f(e.loss_cf), f(N(e.gross) + N(e.loss_cf)), f(e.interest), f(e.greek), other ? f(other) : ""]
-      .concat(bse ? [f(e.bse_net)] : []).concat([f(e.net_total), has(e.trader_pct) ? f(e.trader_pct) + "%" : "", f(e.salary_cf), f(e.payable), f(e.salary), f(incOf(e))]);
+      .concat(bse ? [f(e.bse_net)] : []).concat([f(e.net_total), f(e.salary_cf), f(e.payable), f(e.salary), f(incOf(e))]);
     doc.autoTable({
-      startY: 122, margin: { left: M, right: M }, theme: "grid",
+      startY: 96, margin: { left: M, right: M }, theme: "grid",
       styles: { font: "helvetica", fontSize: 8.6, cellPadding: 5, halign: "right", textColor: INK, lineColor: [200, 205, 210], lineWidth: 0.5 },
       headStyles: { fillColor: [20, 40, 58], textColor: 255, halign: "center", valign: "middle", fontStyle: "bold", fontSize: 7.8 },
       columnStyles: { 0: { halign: "left" } },
@@ -119,11 +117,11 @@
     });
     var leftEnd = doc.lastAutoTable.finalY;
 
-    // interest working (right column)
+    // mixed interest working (right column), only for traders on mixed interest
     var x2 = M + colW + 30, y2 = y;
-    if (!e.legacy && (e.mixed || has(e.fund))) {
+    if (!e.legacy && e.mixed && e.mixed_rows && e.mixed_rows.length) {
       doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor.apply(doc, INK);
-      if (e.mixed && e.mixed_rows && e.mixed_rows.length) {
+      {
         doc.text(e.name + " Mixed Interest Calculation for the month of " + MONTHS[+p[1] - 1] + " " + p[0], x2, y2, { maxWidth: colW });
         var tot = 0, dsum = 0;
         var mrows = e.mixed_rows.map(function (r) {
@@ -139,20 +137,6 @@
           columnStyles: { 0: { halign: "center" }, 1: { halign: "left" } },
           head: [["Days", "Dates", "Fund", "Deposit", "Interest / day", "Total interest"]], body: mrows,
           foot: [[String(dsum), "Total", "", "", "", "Rs " + f(tot)]],
-        });
-      } else {
-        doc.text("Interest", x2, y2);
-        var days = has(e.days) ? +e.days : null;
-        var pd1 = perDay(e.fund, e.deposit, e.interest_rate);
-        var il = [["Fund - deposit", f(N(e.fund) - N(e.deposit))], ["Rate", f(e.interest_rate) + "% a year"], ["Interest per day", f(pd1)]];
-        if (has(e.min_interest)) il.push(["Minimum (" + (days != null ? days : Math.round(N(e.min_interest) / (pd1 || 1))) + " days)", f(e.min_interest)]);
-        il.push(["Interest on the broker sheet", has(e.grd_interest) ? f(e.grd_interest) : "-"]);
-        il.push(["Charged (the higher)", f(e.interest), true]);
-        doc.autoTable({
-          startY: y2 + 8, margin: { left: x2 }, tableWidth: colW, theme: "plain",
-          styles: { font: "helvetica", fontSize: 9, cellPadding: 3, textColor: INK }, columnStyles: { 1: { halign: "right" } },
-          body: il.map(function (l) { return [l[0], l[1]]; }),
-          didParseCell: function (d) { if (il[d.row.index] && il[d.row.index][2]) { d.cell.styles.fontStyle = "bold"; d.cell.styles.lineWidth = { top: 0.6 }; d.cell.styles.lineColor = [150, 150, 150]; } },
         });
       }
     }
