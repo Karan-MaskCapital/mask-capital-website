@@ -50,7 +50,7 @@
     { id: "tally", t: "Tally", d: "Gross → loss C/F → costs → NET → trader % → salary C/F → total payable" },
     { id: "finish", t: "Finalise", d: "Check, lock the month and archive every sheet" },
   ];
-  var S = { month: null, step: null, D: null, dirty: false, onStep: null, cal: null, calEdits: {}, open: {}, termsApply: true, termsComment: "" };
+  var S = { linkRows: null, month: null, step: null, D: null, dirty: false, onStep: null, cal: null, calEdits: {}, open: {}, termsApply: true, termsComment: "" };
 
   function E() { return S.D.entries; }
   function draft() { return S.D && S.D.month.status === "draft"; }
@@ -258,6 +258,40 @@
             '<td><button type="button" class="ld-ic" data-rec="' + r.id + '" title="Download the archived PDF">PDF</button></td></tr>';
         }).join("") + "</tbody></table></div>" : '<p class="tt-dim">Nothing archived for ' + mLabel(month, true) + " yet.</p>";
     }).catch(function (err) { el.innerHTML = '<p class="tt-neg">' + esc(err.message) + "</p>"; });
+  }
+
+  /* ---------------------------------------------------------------- one-time links, one per trader */
+  function dt(s) { return s ? new Date(String(s).replace(" ", "T") + "Z").toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""; }
+  function linksTable(month, el) {
+    BO().api("GET", "/api/tally/links?month=" + month).then(function (j) {
+      var ls = j.links, open = ls.filter(function (l) { return l.url; }).length, mailOk = j.email_ready;
+      S.linkRows = ls;
+      function mailBtn(l) { return mailOk && l.email && l.sheet_version ? ' <button type="button" class="btn btn--line btn--sm" data-lnk-mail="' + l.trader_id + '">' + (l.emailed_at && !l.used_at ? "Email again" : "Email") + "</button>" : ""; }
+      var rows = ls.map(function (l) {
+        var st, act = "";
+        var stale = l.link_version && l.sheet_version && l.link_version < l.sheet_version;
+        if (!l.sheet_version) st = '<span class="tt-dim">No archived sheet</span>';
+        else if (l.used_at) { st = '<span class="bk-ok">✓ Downloaded ' + esc(dt(l.used_at)) + "</span>"; act = '<button type="button" class="bo-link" data-lnk-make="' + l.trader_id + '">New link</button>'; }
+        else if (l.url) {
+          st = (l.emailed_at ? "Emailed " + esc(dt(l.emailed_at)) + " · not downloaded yet" : "Link ready · not downloaded yet") + (stale ? ' <span class="tt-neg">(older sheet version)</span>' : "");
+          act = '<button type="button" class="btn btn--line btn--sm" data-lnk-copy="' + esc(l.url) + '">Copy link</button>' + mailBtn(l) + ' <button type="button" class="bo-link" data-lnk-make="' + l.trader_id + '">New link</button> <button type="button" class="bo-link ld-danger" data-lnk-cancel="' + l.link_id + '">Cancel</button>';
+        } else { st = l.revoked_at ? '<span class="tt-dim">Link cancelled</span>' : '<span class="tt-dim">No link yet</span>'; act = '<button type="button" class="btn btn--line btn--sm" data-lnk-make="' + l.trader_id + '">Make link</button>' + mailBtn(l); }
+        return "<tr><td><strong>" + esc(l.name) + "</strong>" + (l.email ? '<br><small class="tt-dim">' + esc(l.email) + "</small>" : '<br><small class="tt-dim">No email on record</small>') + "</td>" +
+          "<td>" + (l.sheet_version ? "v" + l.sheet_version : "–") + "</td><td>" + st + "</td><td class=\"mw-lnkact\">" + act + "</td></tr>";
+      }).join("");
+      var need = ls.filter(function (l) { return l.sheet_version && !l.url && !l.used_at; }).map(function (l) { return l.trader_id; });
+      var toMail = ls.filter(function (l) { return l.email && l.sheet_version && !l.used_at && !l.emailed_at; }).map(function (l) { return l.trader_id; });
+      el.innerHTML = (mailOk ? (toMail.length ? '<p><button type="button" class="btn btn--gold btn--sm" data-lnk-mail="' + toMail.join(",") + '">✉ Email ' + toMail.length + " trader" + (toMail.length === 1 ? "" : "s") + " their link</button></p>" : "")
+          : '<p class="bo-hint">Email sending is not set up yet, so copy the links for now.</p>') +
+        (need.length ? '<p><button type="button" class="btn btn--gold btn--sm" data-lnk-make="' + need.join(",") + '">Make links for ' + (need.length === ls.length ? "every trader" : need.length + " trader" + (need.length === 1 ? "" : "s")) + "</button></p>" : "") +
+        '<div class="bo-table-wrap"><table class="bo-table tt-table mw-rec"><thead><tr><th>Trader</th><th>Sheet</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
+        '<p class="bo-hint mw-small">' + open + " link" + (open === 1 ? "" : "s") + " waiting to be downloaded. Opening a link shows a Download button; the file is only handed over, once, when that button is pressed. Making a new link cancels the old one.</p>";
+    }).catch(function (err) { el.innerHTML = '<p class="tt-neg">' + esc(err.message) + "</p>"; });
+  }
+  function reloadLinks() { var el = $("mwLinks"); if (el) linksTable(el.getAttribute("data-month"), el); }
+  function copyText(t) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t);
+    var a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); document.execCommand("copy"); a.remove(); return Promise.resolve();
   }
 
   /** make the PDFs for a final month and store them in the archive */
@@ -586,6 +620,7 @@
       var arch = archived(D.archive, es.length);
       return sum + (arch ? panel("lock", "🔒 " + mLabel(S.month, true) + " is final and archived", "Every trader sheet and the four reports are stored exactly as issued and can never be changed or deleted. Tick cash in the Tally step as trader payments are settled.")
         : panel("warn", mLabel(S.month, true) + " is final but not archived", "Archive the sheets now so they are kept exactly as issued.", '<button type="button" class="btn btn--gold btn--sm" data-act="archive" data-month="' + S.month + '">🔒 Archive sheets</button>')) +
+        (arch && isAdmin() ? '<h4 class="mw-h4">Send each trader their sheet</h4><p class="bo-hint">Each trader gets a private link to <strong>their own sheet only</strong>. The link downloads once and then stops working. Nothing else is shared. Copy a link and send it to that trader.</p><div id="mwLinks" data-month="' + S.month + '"><p class="tt-dim">Loading…</p></div>' : "") +
         '<h4 class="mw-h4">Archived sheets</h4><div id="mwReceipts" data-month="' + S.month + '"><p class="tt-dim">Loading…</p></div>' +
         (isAdmin() ? '<div class="mw-sub"><p class="bo-hint">Need to correct something? Reopening lets you change the month. The archived sheets stay exactly as they are; when you finalise again, a new version is archived next to them.</p><button type="button" class="btn btn--line btn--sm" data-act="reopen">Reopen for changes</button></div>' +
           '<div class="mw-sub mw-danger"><p class="bo-hint"><strong>Start this month again from scratch.</strong> Deletes ' + esc(mLabel(S.month, true)) + ' and everything entered for it, so you can start it afresh. The archived sheets are kept as a record; a redone month archives as the next version. Only the latest month can be deleted.</p><button type="button" class="btn btn--line btn--sm mw-delbtn" data-act="delete">Delete this month</button></div>' : "");
@@ -630,6 +665,27 @@
       var q = md.getAttribute("data-mxdel").split(":"), en = find(q[0]);
       en.mixed_rows.splice(+q[1], 1);
       recompute(); setDirty(); return rerender();
+    }
+    var lm = t.closest("[data-lnk-make]"); if (lm) {
+      var ids = lm.getAttribute("data-lnk-make").split(",").map(Number);
+      lm.disabled = true;
+      return BO().api("POST", "/api/tally/links", { month: S.month, trader_ids: ids }).then(function (j) { msg(j.made + " link" + (j.made === 1 ? "" : "s") + " ready.", "ok"); reloadLinks(); }).catch(function (err) { lm.disabled = false; msg(err.message, "err"); });
+    }
+    var lmail = t.closest("[data-lnk-mail]"); if (lmail) {
+      var mids = lmail.getAttribute("data-lnk-mail").split(",").map(Number);
+      var who = (S.linkRows || []).filter(function (l) { return mids.indexOf(l.trader_id) >= 0; }).map(function (l) { return l.name + "  →  " + l.email; });
+      if (!confirm("Email each trader a one-time link to their own sheet?\n\n" + who.join("\n") + "\n\nAny earlier unused link for them stops working.")) return;
+      lmail.disabled = true; msg("Sending…");
+      return BO().api("POST", "/api/tally/links/email", { month: S.month, trader_ids: mids }).then(function (j) {
+        var ok = j.results.filter(function (x) { return x.ok; }), bad = j.results.filter(function (x) { return !x.ok; });
+        msg("Emailed " + ok.length + "." + (bad.length ? " Not sent: " + bad.map(function (x) { return x.name + " (" + x.error + ")"; }).join(", ") + "." : ""), bad.length ? "err" : "ok");
+        reloadLinks();
+      }).catch(function (err) { lmail.disabled = false; msg(err.message, "err"); });
+    }
+    var lc = t.closest("[data-lnk-copy]"); if (lc) return copyText(lc.getAttribute("data-lnk-copy")).then(function () { lc.textContent = "Copied ✓"; setTimeout(function () { lc.textContent = "Copy link"; }, 2000); });
+    var lx = t.closest("[data-lnk-cancel]"); if (lx) {
+      if (!confirm("Cancel this link? It will stop working straight away.")) return;
+      return BO().api("POST", "/api/tally/links/" + lx.getAttribute("data-lnk-cancel") + "/cancel", {}).then(function () { msg("Link cancelled.", "ok"); reloadLinks(); }).catch(function (err) { msg(err.message, "err"); });
     }
     var co = t.closest("[data-closeout]"); if (co) { window.BOTally.returnTo = S.month + "/traders"; return withSave(function () { window.BOTally.go("close:" + co.getAttribute("data-closeout")); }); }
     var a = t.closest("[data-act]"); if (!a) return;
@@ -824,6 +880,8 @@
   new MutationObserver(function () {
     var el = document.getElementById("mwReceipts");
     if (el && !el.getAttribute("data-loaded")) { el.setAttribute("data-loaded", "1"); receiptsTable(el.getAttribute("data-month"), el); }
+    var lk = document.getElementById("mwLinks");
+    if (lk && !lk.getAttribute("data-loaded")) { lk.setAttribute("data-loaded", "1"); linksTable(lk.getAttribute("data-month"), lk); }
   }).observe($("mwPanel"), { childList: true, subtree: true });
 
   window.BOMonth = {
